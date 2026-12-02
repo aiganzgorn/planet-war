@@ -1,0 +1,2062 @@
+<!doctype html>
+<html lang="ru">
+<head>
+<meta charset="utf-8"/>
+<meta name="viewport" content="width=device-width,initial-scale=1"/>
+<title>Planet War</title>
+<style>
+  *{box-sizing:border-box}
+  html,body{margin:0;height:100%;overflow:hidden;background:#05070f;color:#dfe8fb;
+    font:14px/1.45 -apple-system,BlinkMacSystemFont,"Segoe UI",Roboto,sans-serif}
+  #game{position:fixed;inset:0;width:100%;height:100%;display:block}
+
+  .hint{position:fixed;left:16px;bottom:14px;font-size:12px;color:#6f7c98;pointer-events:none}
+  .hint b{color:#9fb0d0}
+  #levelName{position:fixed;left:16px;top:14px;font-size:13px;letter-spacing:.08em;text-transform:uppercase;color:#8fa2c4}
+  body.playing .hint,body.playing #levelName{display:block}
+  body:not(.playing) .hint,body:not(.playing) #levelName{display:none}
+
+  #ui{position:fixed;inset:0;display:none;place-items:center;background:rgba(4,6,13,.8);backdrop-filter:blur(3px);z-index:5;
+    overflow:auto;padding:20px}
+  .card{width:min(520px,100%);padding:24px 26px;border-radius:16px;text-align:center;display:none;
+    background:linear-gradient(180deg,rgba(22,28,46,.97),rgba(14,18,32,.97));
+    border:1px solid rgba(120,140,200,.22);box-shadow:0 20px 60px rgba(0,0,0,.55)}
+  .card.on{display:block}
+  .card.wide{width:min(720px,100%)}
+  .card h1{margin:0 0 6px;font-size:26px;letter-spacing:.02em}
+  .card h2{margin:0 0 8px;font-size:20px}
+  .card p{margin:0 0 18px;color:#93a2c0;font-size:13.5px}
+  .card p.sub{margin:-4px 0 14px;font-size:12.5px;color:#7f8cab}
+
+  .cards{display:grid;gap:10px;text-align:left}
+  .cards.t{grid-template-columns:repeat(3,1fr)}
+  #debugBtn.on{border-color:#4f8fe0;color:#cfe0ff}
+  .cards.l{grid-template-columns:repeat(5,1fr);gap:8px}
+  .lvl-head{display:flex;align-items:center;gap:14px;justify-content:center;margin-bottom:12px}
+  .lvl-head .ph{display:flex;align-items:center;justify-content:center;width:100px;height:96px;flex:0 0 100px}
+  .lvl-head .ph canvas{display:block}
+  .lvl-head .sub{margin:0;text-align:left}
+  .cards.u{grid-template-columns:repeat(3,1fr)}
+  .pick{padding:12px;border-radius:11px;cursor:pointer;border:1px solid rgba(120,140,200,.22);
+    background:rgba(20,26,44,.6);transition:.12s}
+  .pick:hover{border-color:rgba(120,180,255,.5);background:rgba(30,40,66,.75)}
+  .pick.sel{border-color:#4f8fe0;background:rgba(46,86,150,.35);box-shadow:0 0 0 1px rgba(90,160,255,.4) inset}
+  .pick.locked{opacity:.42;cursor:not-allowed}
+  .pick .t{font-size:13px;font-weight:600;margin-bottom:6px}
+  .cards.l .pick{padding:9px 10px}
+  .cards.l .pick .t{font-size:12px;margin-bottom:4px}
+  .cards.l .pick .n{font-size:10.5px}
+  .cards.l .pick .st{font-size:9.5px;margin-top:4px;color:#7c8fae}
+  .pick .n{font-size:11px;color:#7f8cab;line-height:1.5}
+  .pick .st{font-size:10.5px;color:#8fa2c4;margin-top:7px;line-height:1.55}
+  .pick .dots{letter-spacing:2px;color:#4f8fe0;font-size:12px;margin-top:6px}
+  .pick .prev{display:block;margin:0 auto 6px;width:104px;height:104px}
+  .pick .prev.dim{filter:grayscale(1) brightness(.55)}
+  .pick .prev svg{display:block;width:100%;height:100%}
+  .pick .up{color:#5f9fe8;font-weight:600}
+  .cards.u .pick{text-align:center;padding:10px 8px}
+
+  .help{text-align:left;max-height:62vh;overflow:auto;padding-right:8px;
+    display:grid;grid-template-columns:1fr 1fr;gap:9px 14px;align-content:start}
+  .help::-webkit-scrollbar{width:8px}
+  .help::-webkit-scrollbar-thumb{background:rgba(120,140,200,.28);border-radius:4px}
+  .help::-webkit-scrollbar-track{background:transparent}
+  .help .row-p{display:grid;grid-template-columns:56px 1fr;gap:10px;align-items:start;
+    padding:9px 11px;border-radius:10px;background:rgba(18,24,40,.55);border:1px solid rgba(120,140,200,.14)}
+  .help .ph{width:56px;height:56px}
+  .help .ph svg{display:block;width:100%;height:100%}
+  .help .ph.dim{filter:grayscale(1) brightness(.5)}
+  .help .proj{display:inline-flex;align-items:center;justify-content:center;vertical-align:middle;
+    margin-right:7px;width:42px;height:30px}
+  .help .proj canvas{display:block}
+  .help .nm{font-size:13px;font-weight:600;color:#dfe8fb}
+  .help .nm i{font-style:normal;font-weight:400;color:#7f8cab;font-size:11.5px}
+  .help .ln{font-size:11.5px;color:#93a2c0;margin-top:4px;line-height:1.5}
+  .help .ln b{color:#aebdd8;font-weight:500}
+  .help .lock{color:#c08a4a;font-size:11px;margin-top:3px}
+  .help .num{font-variant-numeric:tabular-nums;color:#b9c7e2}
+  .row{display:flex;gap:10px;justify-content:center;margin-top:18px;flex-wrap:wrap}
+  .row button{white-space:nowrap}
+  .set{display:flex;align-items:center;justify-content:space-between;gap:16px;text-align:left;
+    padding:10px 12px;border:1px solid rgba(120,150,200,.16);border-radius:10px;margin-top:10px}
+  .set .nm{font-weight:600;font-size:14px}
+  .set .ln{font-size:12px;opacity:.65;margin-top:2px;max-width:420px}
+  .set button{flex:0 0 auto;min-width:92px}
+  button.act{padding:10px 22px;border-radius:10px;border:1px solid rgba(90,160,255,.5);
+    background:linear-gradient(180deg,#3b7fd6,#2b62ad);color:#fff;font:inherit;font-size:13.5px;cursor:pointer}
+  button.act:hover{filter:brightness(1.12)}
+  button.ghost{background:rgba(30,38,58,.7);border-color:rgba(120,140,200,.25);color:#b9c7e2}
+</style>
+</head>
+<body>
+<canvas id="game"></canvas>
+<div id="levelName">Уровень 1</div>
+<div class="hint"><b>WASD</b> / стрелки — двигаться · <b>пробел</b> — огонь · <b>Esc</b> — меню</div>
+
+<div id="ui">
+  <section class="card" data-s="menu">
+    <h1>Planet War</h1>
+    <p>Ты — планета. Уничтожь вражеские, пока они не уничтожили тебя.</p>
+    <div class="row">
+      <button class="act" id="menuStart">Начать</button>
+      <button class="act ghost" id="menuNew" hidden>Новая игра</button>
+      <button class="act ghost" data-go="help">Справка</button>
+      <button class="act ghost" data-go="settings">Настройки</button>
+      <button class="act ghost" id="quit" title="Пока ничего не делает">Выход</button>
+    </div>
+  </section>
+
+  <section class="card wide" data-s="setup">
+    <h2>Твоя планета</h2>
+    <p class="sub">Тип задаёт базовые характеристики. Улучшения добавляются после побед.</p>
+    <div class="cards t" id="typeCards"></div>
+    <div class="row">
+      <button class="act ghost" data-go="menu">Назад</button>
+      <button class="act" data-go="levels">Дальше</button>
+    </div>
+  </section>
+
+  <section class="card wide" data-s="levels">
+    <h2>Уровни</h2>
+    <div class="lvl-head">
+      <div class="ph" id="lvlPlanet"></div>
+      <p class="sub" id="levelSub"></p>
+    </div>
+    <div class="cards l" id="levelCards"></div>
+    <div class="row">
+      <button class="act ghost" data-go="menu">В меню</button>
+    </div>
+  </section>
+
+  <section class="card wide" data-s="upgrade">
+    <h2>Улучшение</h2>
+    <p class="sub">Выбери, что усилить. Каждое можно прокачать трижды.</p>
+    <div class="cards u" id="upCards"></div>
+    <div class="row"><button class="act ghost" id="skipUp" data-go="levels" hidden>К уровням</button></div>
+  </section>
+
+  <section class="card wide" data-s="help">
+    <h2>Справка</h2>
+    <p class="sub">У каждой планеты свой снаряд и свой характер.</p>
+    <div class="help" id="helpBody"></div>
+    <div class="row">
+      <button class="act ghost" data-go="menu">В меню</button>
+    </div>
+  </section>
+
+  <section class="card" data-s="settings">
+    <h2>Настройки</h2>
+    <p class="sub">Только для разработки и для того, чтобы начать с чистого листа.</p>
+    <div class="set">
+      <div class="info">
+        <div class="nm">DEBUG</div>
+        <div class="ln">в справке и при выборе планеты показывать числа вместо слов</div>
+      </div>
+      <button class="act ghost" id="debugBtn">выкл</button>
+    </div>
+    <div class="set">
+      <div class="info">
+        <div class="nm">Автовыстрел</div>
+        <div class="ln">стрелять самому, когда враг в пределах дальности — пробел не нужен</div>
+      </div>
+      <button class="act ghost" id="autoBtn">выкл</button>
+    </div>
+    <div class="set">
+      <div class="info">
+        <div class="nm">Сбросить прогресс</div>
+        <div class="ln">закрыть ледяную, лавовую и пупырчатую заново: пройдено уровней станет 0</div>
+      </div>
+      <button class="act ghost" id="resetBtn">Сбросить</button>
+    </div>
+    <div class="row">
+      <button class="act ghost" data-go="menu">В меню</button>
+    </div>
+  </section>
+
+  <section class="card" data-s="result">
+    <h2 id="resTitle"></h2>
+    <p id="resText"></p>
+    <div class="row">
+      <button class="act" id="resBtn"></button>
+      <button class="act ghost" id="resBtn2" hidden></button>
+      <button class="act ghost" id="resMenu" data-go="menu">В меню</button>
+    </div>
+  </section>
+</div>
+
+<script>
+/* ---------- utils ---------- */
+const TAU = Math.PI * 2;
+const clamp = (v, a, b) => Math.max(a, Math.min(b, v));
+const nf = v => Math.round(v * 10) / 10;
+const hsl = (h, s, l) => `hsl(${((h % 360) + 360) % 360},${clamp(s, 0, 100).toFixed(0)}%,${clamp(l, 0, 100).toFixed(0)}%)`;
+
+function mulberry32(a) {
+  return function () {
+    a |= 0; a = (a + 0x6D2B79F5) | 0;
+    let t = Math.imul(a ^ (a >>> 15), 1 | a);
+    t = (t + Math.imul(t ^ (t >>> 7), 61 | t)) ^ t;
+    return ((t ^ (t >>> 14)) >>> 0) / 4294967296;
+  };
+}
+function hashSeed(s) {
+  let h = 2166136261 >>> 0;
+  for (let i = 0; i < s.length; i++) { h ^= s.charCodeAt(i); h = Math.imul(h, 16777619); }
+  return h >>> 0;
+}
+function hexToHsl(hex) {
+  const n = parseInt(hex.slice(1), 16);
+  const r = ((n >> 16) & 255) / 255, g = ((n >> 8) & 255) / 255, b = (n & 255) / 255;
+  const mx = Math.max(r, g, b), mn = Math.min(r, g, b), d = mx - mn;
+  let h = 0;
+  if (d) {
+    if (mx === r) h = ((g - b) / d) % 6;
+    else if (mx === g) h = (b - r) / d + 2;
+    else h = (r - g) / d + 4;
+  }
+  h *= 60;
+  const l = (mx + mn) / 2;
+  const s = d === 0 ? 0 : d / (1 - Math.abs(2 * l - 1));
+  return { h, s: s * 100, l: l * 100 };
+}
+
+/* ---------- geometry ---------- */
+function smoothClosed(p) {
+  const n = p.length;
+  let d = `M${nf(p[0][0])} ${nf(p[0][1])}`;
+  for (let i = 0; i < n; i++) {
+    const p0 = p[(i - 1 + n) % n], p1 = p[i], p2 = p[(i + 1) % n], p3 = p[(i + 2) % n];
+    const c1x = p1[0] + (p2[0] - p0[0]) / 6, c1y = p1[1] + (p2[1] - p0[1]) / 6;
+    const c2x = p2[0] - (p3[0] - p1[0]) / 6, c2y = p2[1] - (p3[1] - p1[1]) / 6;
+    d += `C${nf(c1x)} ${nf(c1y)} ${nf(c2x)} ${nf(c2y)} ${nf(p2[0])} ${nf(p2[1])}`;
+  }
+  return d + 'Z';
+}
+function blobPath(cx, cy, rx, ry, R, wob = 0.25, n = 13) {
+  const a1 = R() * TAU, a2 = R() * TAU, a3 = R() * TAU;
+  const k1 = 1 + R() * 2, k2 = 3 + R() * 3, k3 = 5 + R() * 4;
+  const pts = [];
+  for (let i = 0; i < n; i++) {
+    const t = (i / n) * TAU;
+    const f = 1 + wob * (Math.sin(t * k1 + a1) * 0.5 + Math.sin(t * k2 + a2) * 0.3 + Math.sin(t * k3 + a3) * 0.2);
+    pts.push([cx + Math.cos(t) * rx * f, cy + Math.sin(t) * ry * f]);
+  }
+  return smoothClosed(pts);
+}
+function wavy(x0, x1, y, amp, R, steps = 7, phase = 0) {
+  let d = `M ${nf(x0)} ${nf(y)}`;
+  const seg = (x1 - x0) / steps;
+  const ph = R() * 6 + phase;
+  for (let i = 1; i <= steps; i++) {
+    const mx = x0 + seg * (i - 0.5), x = x0 + seg * i;
+    const my = y + Math.sin(i * 1.7 + ph) * amp + (R() - 0.5) * amp;
+    const yy = y + Math.sin((i - 0.4) * 1.7 + ph) * amp + (R() - 0.5) * amp * 0.6;
+    d += ` Q ${nf(mx)} ${nf(my)} ${nf(x)} ${nf(yy)}`;
+  }
+  return d;
+}
+function poleCap(cx, cy, r, dir, R, grow = 1) {
+  let out = '';
+  // the cap boundary is drawn as an ellipse so it arcs across the sphere instead of cutting it with a straight line
+  for (const [k0, op] of [[0.72, 0.2], [0.8, 0.15], [0.88, 0.12]]) {
+    const k = 1 - (1 - k0) * grow;
+    const ry = 0.62;
+    const d = blobPath(cx, cy + dir * r * (k + ry), r * (1.04 + k * 0.1), r * ry, R, 0.08, 17);
+    out += `<path d="${d}" fill="#eef7ff" opacity="${op}"/>`;
+  }
+  return out;
+}
+
+/* ---------- surface features ---------- */
+/* Features live on a seamless lon/lat map (radians) and are projected onto the
+   sphere every frame, so rotation is exact instead of a sliding picture. */
+function proj(P, lon, lat) {
+  const a = lon + P.spin;
+  const cl = Math.cos(lat);
+  return { x: P.cx + P.r * cl * Math.sin(a), y: P.cy - P.r * Math.sin(lat), z: cl * Math.cos(a) };
+}
+function sphBlob(P, lon, lat, w, h, R, wob, attrs) {
+  const q = proj(P, lon, lat);
+  const z = Math.max(q.z, 0);
+  const fade = q.z < 0 ? Math.max(0, 1 + q.z / 0.1) : 1;
+  // random draws always happen, otherwise the stream shifts between frames and features jump
+  const d = blobPath(q.x, q.y, P.r * w * (0.12 + 0.88 * z) * fade, P.r * h * (0.7 + 0.3 * z) * fade, R, wob);
+  return fade === 0 ? '' : `<path d="${d}" ${attrs}/>`;
+}
+function sphDot(P, lon, lat, w, attrs) {
+  const q = proj(P, lon, lat);
+  const z = Math.max(q.z, 0);
+  const fade = q.z < 0 ? Math.max(0, 1 + q.z / 0.1) : 1;
+  return fade === 0 ? ''
+    : `<ellipse cx="${nf(q.x)}" cy="${nf(q.y)}" rx="${nf(P.r * w * (0.12 + 0.88 * z) * fade)}" ry="${nf(P.r * w * (0.7 + 0.3 * z) * fade)}" ${attrs}/>`;
+}
+function sphLine(P, pts) {
+  let d = '', pen = false;
+  for (let i = 0; i < pts.length; i++) {
+    const q = proj(P, pts[i][0], pts[i][1]);
+    if (q.z <= 0.02) { pen = false; continue; }
+    d += (pen ? ' L' : ' M') + nf(q.x) + ' ' + nf(q.y);
+    pen = true;
+  }
+  return d;
+}
+const latOf = R => (R() * 2 - 1) * 1.02;
+
+function oceanFeats(P, o, a, p) {
+  const R = P.R;
+  const n0 = Math.max(1, Math.round((2 + R() * 3) * p.det));
+  const deep = hsl(o.h, o.s * 0.85, Math.max(6, o.l - 28));
+  let s = '';
+  for (let i = 0; i < 3; i++) {
+    s += sphBlob(P, R() * TAU, latOf(R) * 0.9, 0.09 + R() * 0.13, 0.07 + R() * 0.11, R, 0.3, `fill="${deep}" opacity=".14"`);
+  }
+  const masses = [];
+  for (let i = 0; i < n0; i++) {
+    const lon = R() * TAU, lat = latOf(R);
+    const w = (0.13 + R() * 0.15) * (i === 0 ? 1.9 : 1);
+    masses.push([lon, lat, w]);
+    const lh = a.h + (R() * 20 - 10);
+    s += sphBlob(P, lon, lat, w * 1.5, w * (0.85 + R() * 0.45), R, 0.26, `fill="${hsl(o.h, 58, 54)}" opacity=".26"`);
+    const lobes = 3 + Math.floor(R() * 3 * p.det);
+    for (let k = 0; k < lobes; k++) {
+      const oa = R() * TAU, od = w * 0.5 * Math.sqrt(R());
+      s += sphBlob(P, lon + Math.cos(oa) * od, lat + Math.sin(oa) * od * 0.8, w * (0.5 + R() * 0.5), w * (0.4 + R() * 0.4), R, 0.4, `fill="${hsl(lh, 34, 36)}"`);
+    }
+    s += sphBlob(P, lon, lat + w * 0.12, w * 0.9, w * (0.4 + R() * 0.3), R, 0.55, `fill="${hsl(lh + 7, 38, 45)}" opacity=".7"`);
+  }
+  const ni = Math.round((7 + R() * 8) * p.det);
+  for (let i = 0; i < ni; i++) {
+    const m = masses[Math.floor(R() * masses.length)];
+    const oa = R() * TAU, od = m[2] * (1.5 + R() * 1.2);
+    s += sphBlob(P, m[0] + Math.cos(oa) * od, m[1] + Math.sin(oa) * od * 0.8, 0.014 + R() * 0.03, 0.012 + R() * 0.024, R, 0.4, `fill="${hsl(a.h, 24, 34)}" opacity=".85"`);
+  }
+  if (p.caps) {
+    /* a number (not just true) grows the caps: the upgrade has to be visible */
+    const grow = typeof p.caps === 'number' ? Math.max(0.4, p.caps) : 1;
+    s += poleCap(P.cx, P.cy, P.r, -1, R, grow);
+    if (R() > 0.3 || grow > 1) s += poleCap(P.cx, P.cy, P.r, 1, R, grow);
+  }
+  if (p.clouds) {
+    const C = { ...P, spin: P.loop ? P.spin + P.u * TAU : P.spin * 1.25 + 0.6 };
+    const amount = typeof p.clouds === 'number' ? Math.max(0.4, p.clouds) : 1;
+    const nc = Math.round((2 + R() * 3) * p.det * amount);
+    for (let i = 0; i < nc; i++) {
+      const dense = Math.min(1.9, amount);
+      s += sphBlob(C, R() * TAU, latOf(R) * 0.95, 0.18 + R() * 0.24, 0.025 + R() * 0.035, R, 0.5, `fill="#fff" opacity="${((0.09 + R() * 0.11) * dense).toFixed(2)}"`);
+    }
+  }
+  return s;
+}
+
+function gasFeats(P, o, a, p) {
+  const R = P.R, cx = P.cx, cy = P.cy, r = P.r;
+  const x0 = cx - r * 1.12, x1 = cx + r * 1.12;
+  let s = '';
+  // bands are latitude stripes, so their own rotation is invisible by nature —
+  // the flow reads as a slow drift of the ruffled edges plus travelling eddies
+  const bandPhase = P.loop ? P.u * TAU * 3 : P.spin * 2.2;
+  const n = Math.max(6, Math.round((15 + R() * 8) * p.det));
+  for (let i = 0; i < n; i++) {
+    const t = (i + 0.5) / n;
+    const y = cy - r * 0.98 + t * r * 1.96;
+    const w = r * (0.05 + R() * 0.1) * (1 - Math.abs(t - 0.5) * 0.7);
+    const l = 42 + Math.sin(t * 6.3 + R() * 2) * 12 + R() * 7;
+    const hh = R() > 0.87 ? a.h : o.h;
+    const col = hsl(hh + (R() * 14 - 7), o.s * 0.78, l);
+    const ph = bandPhase + i * 0.7;
+    s += `<path d="${wavy(x0, x1, y, r * 0.022, R, 9, ph)}" fill="none" stroke="${col}" stroke-width="${nf(w)}" stroke-opacity="${(0.35 + R() * 0.45).toFixed(2)}" stroke-linecap="round"/>`;
+  }
+  const yb = cy + (R() * 0.5 - 0.25) * r;
+  s += `<path d="${wavy(x0, x1, yb, r * 0.02, R, 9, bandPhase + 2.1)}" fill="none" stroke="${hsl(a.h, a.s * 0.55, 80)}" stroke-width="${nf(r * 0.03)}" stroke-opacity=".45"/>`;
+  const nsp = R() > 0.12 ? 3 + Math.round(R() * 3) : 0;
+  for (let i = 0; i < nsp; i++) {
+    const lon = R() * TAU, lat = latOf(R) * 0.75;
+    const q = proj(P, lon, lat);
+    const z = Math.max(q.z, 0);
+    const fade = q.z < 0 ? Math.max(0, 1 + q.z / 0.1) : 1;
+    const rx = r * (0.09 + R() * 0.15) * (0.12 + 0.88 * z) * fade;
+    const ry = rx * (0.35 + 0.2 * R());
+    const rot = -6 - R() * 12;
+    if (fade === 0) continue;
+    s += `<g transform="rotate(${nf(rot)} ${nf(q.x)} ${nf(q.y)})">
+      <ellipse cx="${nf(q.x)}" cy="${nf(q.y)}" rx="${nf(rx)}" ry="${nf(ry)}" fill="${hsl(a.h, a.s * 0.75, 46)}" opacity=".8"/>
+      <ellipse cx="${nf(q.x)}" cy="${nf(q.y)}" rx="${nf(rx * 0.55)}" ry="${nf(ry * 0.5)}" fill="${hsl(a.h, a.s * 0.5, 74)}" opacity=".65"/>
+    </g>`;
+  }
+  return s;
+}
+
+function rockyFeats(P, o, a, C, p) {
+  const R = P.R;
+  let s = '';
+  for (let i = 0; i < 4; i++) {
+    const col = R() > 0.5 ? hsl(o.h, o.s * 0.9, 34) : hsl(o.h, o.s * 0.8, 58);
+    s += sphBlob(P, R() * TAU, latOf(R), 0.3 + R() * 0.32, 0.25 + R() * 0.28, R, 0.32, `fill="${col}" opacity=".3"`);
+  }
+  const nsp = Math.round(170 * p.det);
+  for (let i = 0; i < nsp; i++) {
+    const w = (0.4 + R() * 1.3) / P.r;
+    s += sphDot(P, R() * TAU, latOf(R) * 1.05, w, `fill="${R() > 0.5 ? '#000' : '#fff'}" opacity="${(0.06 + R() * 0.16).toFixed(2)}"`);
+  }
+  const ncr = Math.round(16 * p.det);
+  for (let i = 0; i < ncr; i++) {
+    const lon = R() * TAU, lat = latOf(R) * 0.98;
+    const cr = 0.03 + R() * 0.07;
+    const q = proj(P, lon, lat);
+    const z = Math.max(q.z, 0);
+    const fade = q.z < 0 ? Math.max(0, 1 + q.z / 0.1) : 1;
+    const crx = P.r * cr * (0.12 + 0.88 * z) * fade, cry = P.r * cr * (0.7 + 0.3 * z) * fade;
+    if (fade === 0) continue;
+    s += `<g><ellipse cx="${nf(q.x)}" cy="${nf(q.y)}" rx="${nf(crx * 1.18)}" ry="${nf(cry * 1.18)}" fill="none" stroke="${hsl(o.h, o.s * 0.7, 74)}" stroke-opacity=".22" stroke-width="${nf(Math.max(0.5, P.r * cr * 0.14))}"/>
+      <ellipse cx="${nf(q.x)}" cy="${nf(q.y)}" rx="${nf(crx)}" ry="${nf(cry)}" fill="${C.deep}" opacity=".3"/>
+      <ellipse cx="${nf(q.x + crx * 0.2)}" cy="${nf(q.y + cry * 0.2)}" rx="${nf(crx * 0.66)}" ry="${nf(cry * 0.66)}" fill="${hsl(o.h, o.s * 0.5, 74)}" opacity=".3"/></g>`;
+  }
+  return s;
+}
+
+function bubblyFeats(P, o, a, p) {
+  const R = P.R;
+  let s = '';
+  for (let i = 0; i < 5; i++) {
+    s += sphBlob(P, R() * TAU, latOf(R), 0.25 + R() * 0.28, 0.2 + R() * 0.24, R, 0.3, `fill="${hsl(o.h, o.s * 0.8, R() > 0.5 ? 38 : 64)}" opacity=".22"`);
+  }
+  const n = Math.max(8, Math.round((26 + R() * 12) * p.det));
+  for (let i = 0; i < n; i++) {
+    const lon = R() * TAU, lat = latOf(R) * 0.95;
+    const br = 0.05 + R() * 0.08;
+    const hh = R() > 0.75 ? a.h : o.h + (R() * 20 - 10);
+    const q = proj(P, lon, lat);
+    const z = Math.max(q.z, 0);
+    const fade = q.z < 0 ? Math.max(0, 1 + q.z / 0.1) : 1;
+    const rx = P.r * br * (0.12 + 0.88 * z) * fade, ry = P.r * br * (0.7 + 0.3 * z) * fade;
+    if (fade === 0) continue;
+    s += `<g><ellipse cx="${nf(q.x + rx * 0.14)}" cy="${nf(q.y + ry * 0.14)}" rx="${nf(rx)}" ry="${nf(ry)}" fill="${hsl(hh, o.s * 0.8, 22)}" opacity=".45"/>
+      <ellipse cx="${nf(q.x)}" cy="${nf(q.y)}" rx="${nf(rx)}" ry="${nf(ry)}" fill="${hsl(hh, o.s * 0.9, 57)}"/>
+      <ellipse cx="${nf(q.x - rx * 0.3)}" cy="${nf(q.y - ry * 0.3)}" rx="${nf(rx * 0.5)}" ry="${nf(ry * 0.5)}" fill="#fff" opacity=".24"/></g>`;
+  }
+  return s;
+}
+
+function iceFeats(P, o, a, p) {
+  const R = P.R;
+  let s = '';
+  for (let i = 0; i < 5; i++) {
+    s += sphBlob(P, R() * TAU, latOf(R), 0.25 + R() * 0.28, 0.18 + R() * 0.24, R, 0.3, `fill="${hsl(o.h, 40, 86)}" opacity=".55"`);
+  }
+  const n = Math.round(4 * p.det);
+  for (let i = 0; i < n; i++) {
+    const pts = [];
+    let lon = R() * TAU, lat = latOf(R) * 0.85;
+    const steps = 9;
+    for (let k = 0; k < steps; k++) {
+      pts.push([lon, lat]);
+      lon += 0.14 + R() * 0.12;
+      lat += (R() - 0.5) * 0.16;
+    }
+    const d = sphLine(P, pts);
+    const sw = nf(0.9 + R() * 1.3);
+    if (d) s += `<path d="${d}" fill="none" stroke="${hsl(a.h, a.s * 0.9, 45)}" stroke-opacity=".5" stroke-width="${sw}"/>`;
+  }
+  return s;
+}
+
+function lavaFeats(P, o, a, p) {
+  const R = P.R, r = P.r;
+  let s = '';
+  const n = Math.round(5 * p.det);
+  for (let i = 0; i < n; i++) {
+    const pts = [];
+    let lon = R() * TAU, lat = latOf(R) * 0.85;
+    const steps = 6 + Math.floor(R() * 6);
+    for (let k = 0; k < steps; k++) {
+      pts.push([lon, lat]);
+      lon += (R() - 0.5) * 0.3 + 0.1;
+      lat += (R() - 0.5) * 0.26;
+    }
+    const d = sphLine(P, pts);
+    if (!d) continue;
+    s += `<path d="${d}" fill="none" stroke="${hsl(a.h, 100, 48)}" stroke-opacity=".28" stroke-width="${nf(r * 0.05)}" stroke-linecap="round" stroke-linejoin="round"/>`;
+    s += `<path d="${d}" fill="none" stroke="${hsl(a.h + 8, 100, 70)}" stroke-opacity=".9" stroke-width="${nf(r * 0.014 + 0.5)}" stroke-linecap="round" stroke-linejoin="round"/>`;
+  }
+  const nrocks = Math.round(9 * p.det);
+  for (let i = 0; i < nrocks; i++) {
+    s += sphBlob(P, R() * TAU, latOf(R) * 0.95, 0.1 + R() * 0.15, 0.08 + R() * 0.11, R, 0.35, 'fill="#0b0503" opacity=".5"');
+  }
+  return s;
+}
+
+/* ---------- rings & moon ---------- */
+function ringMarkup(R, cx, cy, r, ring, k, t = 0, looped = false, u = 0) {
+  let s = '';
+  let rx = r * 1.29;
+  let guard = 0;
+  while (rx < r * 1.98 && guard++ < 44) {
+    const w = r * (0.025 + R() * 0.075);
+    const col = hsl(ring.h + (R() * 26 - 13), 24 + R() * 26, 54 + R() * 32);
+    const baseOp = 0.14 + R() * 0.46;
+    const shimmer = 0.72 + 0.28 * Math.sin((looped ? u * TAU : t * 1.4) + R() * TAU + rx * 1.6);
+    s += `<ellipse cx="${nf(cx)}" cy="${nf(cy)}" rx="${nf(rx)}" ry="${nf(rx * k)}" fill="none" stroke="${col}" stroke-opacity="${Math.min(1, baseOp * shimmer).toFixed(2)}" stroke-width="${nf(w)}"/>`;
+    rx += w * 0.8 + R() * r * 0.024;
+  }
+  return s;
+}
+
+function moonMarkup(id, x, y, mr, o, R) {
+  const craters = 4 + Math.floor(R() * 4);
+  let c = '';
+  for (let i = 0; i < craters; i++) {
+    const a = R() * TAU, d = Math.sqrt(R()) * mr * 0.75;
+    const cr = mr * (0.1 + R() * 0.16);
+    c += `<circle cx="${nf(x + Math.cos(a) * d)}" cy="${nf(y + Math.sin(a) * d)}" r="${nf(cr)}" fill="${hsl(o.h, 6, 34)}" opacity=".33"/>
+      <circle cx="${nf(x + Math.cos(a) * d + cr * 0.25)}" cy="${nf(y + Math.sin(a) * d + cr * 0.25)}" r="${nf(cr * 0.6)}" fill="${hsl(o.h, 6, 80)}" opacity=".3"/>`;
+  }
+  return `<clipPath id="${id}-mclip"><circle cx="${nf(x)}" cy="${nf(y)}" r="${nf(mr)}"/></clipPath>
+  <circle cx="${nf(x)}" cy="${nf(y)}" r="${nf(mr)}" fill="url(#${id}-mbody)"/>
+  <g clip-path="url(#${id}-mclip)">${c}</g>
+  <circle cx="${nf(x)}" cy="${nf(y)}" r="${nf(mr)}" fill="url(#${id}-mshade)"/>`;
+}
+
+/* ---------- planet ---------- */
+/* ids must be unique per call: several planets on one page would otherwise share
+   gradients and clip paths, and the smaller planet gets the bigger one's mask */
+let planetUid = 0;
+
+function renderPlanet(p, t = 0) {
+  const S = p.size;
+  const R = mulberry32(hashSeed(p.seed));
+  const cx = S / 2, cy = S / 2;
+  const id = 'pp' + (planetUid++).toString(36);
+
+  const o = hexToHsl(p.c1), a = hexToHsl(p.c2);
+  const oSat = clamp(o.s, 14, 88);
+  const mid = clamp(o.l, 26, 66);
+  const C = {
+    light: hsl(o.h, oSat, Math.min(90, mid + 19)),
+    mid: hsl(o.h, oSat, mid),
+    dark: hsl(o.h, oSat * 0.95, Math.max(8, mid - 22)),
+    deep: hsl(o.h, oSat * 0.9, Math.max(5, mid - 32)),
+    atmo: hsl(o.h, Math.min(92, oSat + 18), 66),
+  };
+
+  /* fit the whole composition (rings, moon, glow) inside the canvas */
+  const ringK = p.ringTilt;
+  const moonAng = ((p.moonAngle + t * (p.moonSpeed || 0)) * Math.PI) / 180;
+  const moonOrbitK = 1.86;
+  let extent = 1.26;
+  if (p.rings) extent = Math.max(extent, 2.0);
+  if (p.moon) extent = Math.max(extent, moonOrbitK + p.moonSize * 1.95);
+
+  const r = ((S / 2 - S * 0.012) / extent) * p.scale;
+
+  const looped = p.loopT > 0;
+  const u = looped ? t / p.loopT : 0;
+  const spin = ((p.spin || 0) + (p.spinSpeed || 0) * t) * Math.PI / 180;
+  const P = { R, cx, cy, r, spin, time: t, loop: looped, u };
+
+  let feats = '';
+  if (p.type === 'ocean') feats = oceanFeats(P, o, a, p);
+  else if (p.type === 'gas') feats = gasFeats(P, o, a, p);
+  else if (p.type === 'rocky') feats = rockyFeats(P, o, a, C, p);
+  else if (p.type === 'bubbly') feats = bubblyFeats(P, o, a, p);
+  else if (p.type === 'ice') feats = iceFeats(P, o, a, p);
+  else if (p.type === 'lava') feats = lavaFeats(P, o, a, p);
+
+  const blur = p.type === 'gas' ? r * 0.02 : p.type === 'ocean' ? r * 0.006 : p.type === 'bubbly' ? r * 0.004 : 0;
+
+  let rings = '';
+  if (p.rings) {
+    const rr = mulberry32((hashSeed(p.seed) + 5150) >>> 0);
+    rings = ringMarkup(rr, cx, cy, r, hexToHsl(p.ringColor), ringK, t, looped, u);
+  }
+
+  let moonBack = '', moonFront = '';
+  if (p.moon) {
+    const mr = r * p.moonSize;
+    const mx = cx + Math.cos(moonAng) * r * moonOrbitK;
+    const my = cy + Math.sin(moonAng) * r * moonOrbitK * 0.42;
+    const m = moonMarkup(id, mx, my, mr, o, R);
+    if (Math.sin(moonAng) < 0) moonBack = m; else moonFront = m;
+  }
+
+  const axis = `rotate(${nf(p.axisTilt)} ${cx} ${cy})`;
+  const front = p.rings
+    ? `<clipPath id="${id}-front"><rect x="${nf(cx - S)}" y="${nf(cy)}" width="${nf(S * 2)}" height="${nf(S)}"/></clipPath>`
+    : '';
+
+  const glowOp = p.glow * 0.62 * (1 + 0.38 * Math.sin(looped ? u * TAU * 2 : t * 0.85));
+
+  return `<svg xmlns="http://www.w3.org/2000/svg" width="${S}" height="${S}" viewBox="0 0 ${S} ${S}">
+  <defs>
+    <radialGradient id="${id}-body" cx="0.38" cy="0.32" r="0.75">
+      <stop offset="0" stop-color="${C.light}"/>
+      <stop offset="0.5" stop-color="${C.mid}"/>
+      <stop offset="1" stop-color="${C.dark}"/>
+    </radialGradient>
+    <radialGradient id="${id}-shade" cx="0.34" cy="0.28" r="0.8">
+      <stop offset="0.45" stop-color="#000" stop-opacity="0"/>
+      <stop offset="1" stop-color="#02040c" stop-opacity="0.62"/>
+    </radialGradient>
+    <radialGradient id="${id}-glow" cx="0.5" cy="0.5" r="0.5">
+      <stop offset="0.6" stop-color="${C.atmo}" stop-opacity="0"/>
+      <stop offset="0.79" stop-color="${C.atmo}" stop-opacity="${glowOp.toFixed(2)}"/>
+      <stop offset="1" stop-color="${C.atmo}" stop-opacity="0"/>
+    </radialGradient>
+    <radialGradient id="${id}-mbody" cx="0.38" cy="0.32" r="0.75">
+      <stop offset="0" stop-color="${hsl(o.h, 8, 78)}"/>
+      <stop offset="0.55" stop-color="${hsl(o.h, 8, 58)}"/>
+      <stop offset="1" stop-color="${hsl(o.h, 8, 34)}"/>
+    </radialGradient>
+    <radialGradient id="${id}-mshade" cx="0.34" cy="0.28" r="0.8">
+      <stop offset="0.45" stop-color="#000" stop-opacity="0"/>
+      <stop offset="1" stop-color="#02040c" stop-opacity="0.6"/>
+    </radialGradient>
+    <clipPath id="${id}-clip"><circle cx="${cx}" cy="${cy}" r="${nf(r)}"/></clipPath>
+    ${blur ? `<filter id="${id}-soft" filterUnits="userSpaceOnUse" x="0" y="0" width="${S}" height="${S}"><feGaussianBlur stdDeviation="${nf(blur)}"/></filter>` : ''}
+    ${front}
+  </defs>
+  <circle cx="${cx}" cy="${cy}" r="${nf(r * 1.24)}" fill="url(#${id}-glow)"/>
+  ${moonBack}
+  ${p.rings ? `<g transform="${axis}">${rings}</g>` : ''}
+  <circle cx="${cx}" cy="${cy}" r="${nf(r)}" fill="url(#${id}-body)"/>
+  <g clip-path="url(#${id}-clip)"><g transform="${axis}">${blur ? `<g filter="url(#${id}-soft)">${feats}</g>` : feats}</g></g>
+  <circle cx="${cx}" cy="${cy}" r="${nf(r)}" fill="url(#${id}-shade)"/>
+  <circle cx="${cx}" cy="${cy}" r="${nf(r - 0.5)}" fill="none" stroke="${C.atmo}" stroke-opacity=".35" stroke-width="${nf(r * 0.014)}"/>
+  ${p.rings ? `<g transform="${axis}"><g clip-path="url(#${id}-front)">${rings}</g></g>` : ''}
+  ${moonFront}
+</svg>`;
+}
+
+/* ---------- presets & params ---------- */
+const TYPES = {
+  ocean: ['#2f6fb0', '#4f7a3a'],
+  gas: ['#7a5bb0', '#e2a06a'],
+  rocky: ['#8a8478', '#5f5a52'],
+  bubbly: ['#c45a9a', '#78cfa0'],
+  ice: ['#b9d8e6', '#4f93b0'],
+  lava: ['#4a2a22', '#ff7a2a'],
+};
+
+const DEFAULTS = {
+  seed: 'planet', type: 'ocean', c1: '#2f6fb0', c2: '#4f7a3a',
+  size: 512, scale: 1, det: 1, axisTilt: 0, glow: 0.3,
+  rings: false, ringTilt: 0.3, ringColor: '#cfc3a8',
+  moon: false, moonAngle: 35, moonSize: 0.16,
+  caps: true, clouds: true,
+  spin: 0, spinSpeed: 6, moonSpeed: 4,
+};
+
+const hex2 = n => Math.round(clamp(n, 0, 255)).toString(16).padStart(2, '0');
+function hslHex(h, s, l) {
+  s = clamp(s, 0, 100) / 100; l = clamp(l, 0, 100) / 100;
+  const k = n => (n + h / 30) % 12;
+  const a = s * Math.min(l, 1 - l);
+  const f = n => l - a * Math.max(-1, Math.min(k(n) - 3, Math.min(9 - k(n), 1)));
+  return '#' + hex2(f(0) * 255) + hex2(f(8) * 255) + hex2(f(4) * 255);
+}
+
+// locked holds UI element ids ('tilt' is p.axisTilt); size is never randomized.
+function randomParams(base = DEFAULTS, locked = new Set()) {
+  const p = { ...base };
+  const rnd = (a, b) => a + Math.random() * (b - a);
+  const pick = arr => arr[Math.floor(Math.random() * arr.length)];
+
+  p.type = locked.has('type') ? p.type : pick(Object.keys(TYPES));
+  const o = hexToHsl(TYPES[p.type][0]);
+  if (!locked.has('c1')) p.c1 = hslHex(o.h + rnd(-22, 22), o.s + rnd(-12, 14), o.l + rnd(-8, 10));
+  if (!locked.has('c2')) p.c2 = hslHex(o.h + (Math.random() < 0.5 ? -1 : 1) * rnd(80, 240), rnd(22, 62), rnd(28, 56));
+
+  if (!locked.has('seed')) p.seed = Math.random().toString(36).slice(2, 8);
+  if (!locked.has('scale')) p.scale = rnd(0.55, 1);
+  if (!locked.has('det')) p.det = rnd(0.5, 1.6);
+  if (!locked.has('tilt')) p.axisTilt = rnd(-45, 45);
+  if (!locked.has('glow')) p.glow = rnd(0, 0.8);
+  if (!locked.has('rings')) p.rings = Math.random() < 0.5;
+  if (!locked.has('ringTilt')) p.ringTilt = rnd(0.12, 0.52);
+  if (!locked.has('ringColor')) p.ringColor = hslHex(rnd(0, 360), rnd(6, 30), rnd(60, 88));
+  if (!locked.has('moon')) p.moon = Math.random() < 0.45;
+  if (!locked.has('moonAngle')) p.moonAngle = rnd(0, 359);
+  if (!locked.has('moonSize')) p.moonSize = rnd(0.08, 0.26);
+  if (!locked.has('caps')) p.caps = Math.random() < 0.7;
+  if (!locked.has('clouds')) p.clouds = Math.random() < 0.7;
+  return p;
+}
+
+if (typeof module !== 'undefined') module.exports = { renderPlanet, randomParams, TYPES, DEFAULTS };
+
+</script>
+<script>
+/* All tunable numbers live here. Gameplay code reads them, never hardcodes. */
+const CFG = {
+  world: { w: 2000, h: 1400 },
+
+  /* Six planets. `unlockLevel` = the level that must be cleared before it can be played;
+     0 means it is yours from the first battle. */
+  types: {
+    water: {
+      label: 'Водная', note: 'ровная во всём', unlockLevel: 0, enemyFrom: 1,
+      shotLabel: 'водяные капли',
+      look: { type: 'ocean', c1: '#2e6fa8', c2: '#5f8f3f', det: 1.1 },
+      stats: { radius: 44, hp: 120, armor: 1, accel: 700, maxSpeed: 280, drag: 2.5, range: 520, reload: 0.45, damage: 7, speed: 480, spread: 0.008, shotR: 5 },
+    },
+    rocky: {
+      label: 'Каменистая', note: 'тяжёлые камни, долгая перезарядка', unlockLevel: 0, enemyFrom: 1,
+      shotLabel: 'камни',
+      look: { type: 'rocky', c1: '#8a6a5a', c2: '#b8764a', det: 1.1 },
+      stats: { radius: 46, hp: 170, armor: 3, accel: 620, maxSpeed: 250, drag: 2.6, range: 540, reload: 1.0, damage: 14, speed: 620, spread: 0.006, shotR: 7 },
+    },
+    gas: {
+      label: 'Газовая', note: 'ливень сгустков, но вблизи', unlockLevel: 0, enemyFrom: 1,
+      shotLabel: 'газовые облака',
+      look: { type: 'gas', c1: '#8f6fbf', c2: '#d09a54', det: 1.2 },
+      stats: { radius: 48, hp: 100, armor: 1, accel: 820, maxSpeed: 320, drag: 2.4, range: 360, reload: 0.18, damage: 4, speed: 120, spread: 0.012, shotR: 30, life: 7 },
+    },
+    ice: {
+      label: 'Ледяная', note: 'снаряд-пуля: не догонишь', unlockLevel: 5, enemyFrom: 5,
+      shotLabel: 'ледяные глыбы',
+      look: { type: 'ice', c1: '#6d9dc0', c2: '#bfe6f2', det: 1.1 },
+      stats: { radius: 44, hp: 110, armor: 2, accel: 760, maxSpeed: 300, drag: 2.5, range: 560, reload: 0.7, damage: 9, speed: 900, spread: 0.007, shotR: 5 },
+    },
+    lava: {
+      label: 'Лавовая', note: 'страшный урон, хрупкий корпус', unlockLevel: 10, enemyFrom: 10,
+      shotLabel: 'куски лавы',
+      look: { type: 'lava', c1: '#7a2a18', c2: '#ff9a3c', det: 1.1 },
+      stats: { radius: 46, hp: 95, armor: 1, accel: 700, maxSpeed: 290, drag: 2.5, range: 480, reload: 0.9, damage: 22, speed: 430, spread: 0.010, shotR: 6 },
+    },
+    bubbly: {
+      label: 'Пупырчатая', note: 'бьёт дальше всех', unlockLevel: 15, enemyFrom: 15,
+      shotLabel: 'пузыри',
+      look: { type: 'bubbly', c1: '#c45a9a', c2: '#78cfa0', det: 1.1 },
+      stats: { radius: 45, hp: 130, armor: 2, accel: 680, maxSpeed: 270, drag: 2.6, range: 780, reload: 0.34, damage: 7, speed: 150, spread: 0.014, shotR: 6, life: 6 },
+    },
+  },
+
+  /* Upgrades: index = level of that upgrade. Numbers are added to the type's stats. */
+  upgrades: {
+    atmos: { label: 'Атмосфера', note: '+2 защиты', armor: [0, 2, 4, 6] },
+    rings: { label: 'Кольца', note: '+2 урона', damage: [0, 2, 4, 6] },
+    size: { label: 'Размер', note: '+60 здоровья, тело крупнее', hp: [0, 60, 120, 180], radius: [0, 3, 6, 9] },
+    moon: { label: 'Луна', note: 'снаряд круче закладывает дугу', spread: [0, 0.02, 0.045, 0.07] },
+    caps: { label: 'Полярные шапки', note: '+10% скорострельности', reloadMul: [1, 0.9, 0.8, 0.7] },
+    clouds: { label: 'Облака', note: '+4 размера снаряда', shotR: [0, 4, 8, 12] },
+  },
+  maxUpgrade: 3,
+
+  enemy: {
+    /* an enemy planet is a normal planet of this type: same projectiles, same range.
+       Only how it moves and how it thinks stays AI-simple. Types cycle by index. */
+    types: ['gas', 'rocky', 'water'],
+    /* a level draws its enemy types at random from the pool unlocked by that level;
+       ensure = the guaranteed ones */
+    ensure: [
+      { from: 5, type: 'ice', count: 1 },
+      { from: 10, type: 'lava', count: 1 },
+      { from: 15, type: 'bubbly', count: 2 },
+    ],
+    /* movement comes from the planet type; only hull and AI timing live here */
+    radius: 50, hp: 110, armor: 2,
+    /* upper bound for armour from upgrades: past this every low-damage planet does 1 per shot */
+    armorCap: 4,
+    hold: 0.7, // the AI closes in until this fraction of its range is left
+    jinkEvery: 0.7, // seconds between dodge directions once in combat
+  },
+
+  /* Asteroids come in three sizes: the bigger the rock, the more shots it eats and the harder it
+     hits. Tier is picked by radius, so what you see is what you get. */
+  asteroid: {
+    radius: [16, 34],
+    drift: 30,
+    tiers: [
+      { upTo: 22, hp: 3, damage: 16 },   // small — as before
+      { upTo: 28, hp: 5, damage: 24 },   // medium
+      { upTo: 99, hp: 8, damage: 34 },   // large
+    ],
+  },
+
+  /* ramming is brutal: a quarter of the hull each, then immune for a moment */
+  ram: { share: 0.25, cooldown: 0.9 },
+
+  shot: {
+    speed: 520, life: 3.5, radius: 5,
+    /* отклонение: how hard a shot can steer. spread × turnGain = max turn rate, rad/s */
+    turnGain: 22,
+  },
+
+  /* Each level is one fight. `up` = the same upgrades the player gets, handed to the enemy.
+     `hp` / `range` / `reload` / `shot` override the enemy base after upgrades are applied. */
+  levels: [
+    /* early levels are gentle on purpose: gas clouds are slow and weak, so they teach dodging */
+    { name: 'Уровень 1', asteroids: 8, enemies: [{ hp: 90 }] },
+    { name: 'Уровень 2', asteroids: 11, enemies: [{ hp: 110 }, { hp: 90 }] },
+    { name: 'Уровень 3', asteroids: 14, enemies: [{ hp: 140 }, { hp: 110 }] },
+
+    { name: 'Уровень 4', asteroids: 14, enemies: [{ up: { atmos: 1 }, hp: 130 }, { up: { rings: 1 }, hp: 110 }] },
+    { name: 'Уровень 5', asteroids: 15, enemies: [{ up: { atmos: 1, rings: 1 }, hp: 140 }, { up: { size: 1 }, hp: 120 }, { up: { moon: 1 }, hp: 110 }] },
+    { name: 'Уровень 6', asteroids: 15, enemies: [{ up: { atmos: 2, rings: 1 }, hp: 150 }, { up: { atmos: 1, rings: 2 }, hp: 130 }] },
+    { name: 'Уровень 7', asteroids: 16, enemies: [{ up: { atmos: 2, rings: 2 }, hp: 160 }, { up: { atmos: 1 }, hp: 120 }, { up: { moon: 1, rings: 1 }, hp: 110 }] },
+    { name: 'Уровень 8', asteroids: 16, enemies: [{ up: { atmos: 3, rings: 1 }, hp: 170 }, { up: { atmos: 1, rings: 2 }, hp: 140 }, { up: { size: 1 }, hp: 130 }] },
+    { name: 'Уровень 9', asteroids: 17, enemies: [{ up: { atmos: 3, rings: 2 }, hp: 180 }, { up: { atmos: 2, rings: 2 }, hp: 160 }, { up: { moon: 2 }, hp: 130 }] },
+    {
+      name: 'Уровень 10', asteroids: 17,
+      enemies: [{ up: { atmos: 3, rings: 3 }, hp: 200 }, { up: { atmos: 2, rings: 2, size: 1 }, hp: 170 }, { up: { atmos: 1, rings: 1 }, hp: 140 }, { up: { size: 2 }, hp: 130 }],
+    },
+    {
+      name: 'Уровень 11', asteroids: 18,
+      enemies: [{ up: { atmos: 3, rings: 3, size: 1 }, hp: 220 }, { up: { atmos: 3, rings: 2 }, hp: 180 }, { up: { atmos: 2, rings: 2, moon: 1 }, hp: 150 }],
+    },
+    {
+      name: 'Уровень 12', asteroids: 18,
+      enemies: [{ up: { atmos: 3, rings: 3, size: 2 }, hp: 240 }, { up: { atmos: 2, rings: 2 }, hp: 180 }, { up: { atmos: 2, rings: 1 }, hp: 150 }, { up: { size: 2 }, hp: 130 }],
+    },
+    {
+      name: 'Уровень 13', asteroids: 19,
+      enemies: [{ up: { atmos: 3, rings: 3, size: 2, moon: 1 }, hp: 260 }, { up: { atmos: 3, rings: 2, size: 1 }, hp: 200 }, { up: { atmos: 2, rings: 2 }, hp: 160 }, { up: { moon: 2, rings: 1 }, hp: 130 }],
+    },
+    {
+      name: 'Уровень 14', asteroids: 20,
+      enemies: [{ up: { atmos: 3, rings: 3, size: 3 }, hp: 280 }, { up: { atmos: 3, rings: 3, size: 1 }, hp: 220 }, { up: { atmos: 2, rings: 2, size: 2 }, hp: 180 }, { up: { atmos: 1, rings: 1, size: 1 }, hp: 150 }],
+    },
+    {
+      name: 'Уровень 15', asteroids: 18,
+      enemies: [
+        { up: { atmos: 3, rings: 3, size: 3, moon: 2 }, hp: 320, range: 560 },
+        { up: { atmos: 3, rings: 3, size: 2 }, hp: 260 },
+        { up: { atmos: 3, rings: 2, size: 2 }, hp: 210, range: 540 },
+        { up: { atmos: 2, rings: 2, size: 1 }, hp: 170 },
+        { up: { atmos: 1, rings: 1 }, hp: 140 },
+      ],
+    },
+  ],
+};
+
+if (typeof module !== 'undefined') module.exports = CFG;
+
+</script>
+<script>
+/* Pure simulation: no DOM, no canvas. Runs in the browser and in Node tests. */
+(function (root) {
+  const TAU = Math.PI * 2;
+  const clamp = (v, a, b) => Math.max(a, Math.min(b, v));
+  const dist = (a, b) => Math.hypot(a.x - b.x, a.y - b.y);
+
+  function mulberry32(a) {
+    return function () {
+      a |= 0; a = (a + 0x6D2B79F5) | 0;
+      let t = Math.imul(a ^ (a >>> 15), 1 | a);
+      t = (t + Math.imul(t ^ (t >>> 7), 61 | t)) ^ t;
+      return ((t ^ (t >>> 14)) >>> 0) / 4294967296;
+    };
+  }
+
+  function applyUpgrades(cfg, s, up) {
+    for (const k in (up || {})) {
+      const lvl = Math.min(up[k] | 0, cfg.maxUpgrade);
+      const u = cfg.upgrades[k];
+      if (!u || lvl <= 0) continue;
+      if (u.armor) s.armor += u.armor[lvl];
+      if (u.damage) s.shot.damage += u.damage[lvl];
+      if (u.hp) s.hp += u.hp[lvl];
+      if (u.spread) s.shot.spread += u.spread[lvl];
+      if (u.accelMul) s.accel *= u.accelMul[lvl];
+      if (u.radius) s.radius += u.radius[lvl];
+      if (u.reloadMul) s.reload *= u.reloadMul[lvl];
+      if (u.shotR) s.shot.shotR += u.shotR[lvl];
+    }
+    return s;
+  }
+
+  /* an enemy planet is a normal planet of its type: same projectile, same range, same armour.
+     Only movement stays AI-simple. Level overrides and upgrades come after. */
+  function enemyStats(cfg, o = {}) {
+    const b = cfg.enemy;
+    const t = cfg.types[o.type] || cfg.types[b.types[0]];
+    const st = t.stats;
+    const s = {
+      type: o.type, up: o.up || {},
+      radius: b.radius, hp: b.hp, armor: st.armor,
+      accel: st.accel, maxSpeed: st.maxSpeed, drag: st.drag, hold: b.hold,
+      range: st.range, reload: st.reload,
+      shot: {
+        speed: st.speed || cfg.shot.speed, damage: st.damage, spread: st.spread,
+        shotR: st.shotR, kind: t.shotKind || o.type, life: st.life || cfg.shot.life,
+      },
+    };
+    applyUpgrades(cfg, s, o.up);
+    if (o.hp != null) s.hp = o.hp;
+    if (o.armor != null) s.armor = o.armor;
+    if (o.range != null) s.range = o.range;
+    if (o.reload != null) s.reload = o.reload;
+    if (o.shot) s.shot = { ...s.shot, ...o.shot };
+    if (b.armorCap) s.armor = Math.min(s.armor, b.armorCap);
+    return s;
+  }
+
+  /* the player's planet: its type, plus the upgrades picked between levels */
+  function playerStats(cfg, type, up) {
+    const t = cfg.types[type] || cfg.types[Object.keys(cfg.types)[0]];
+    const st = t.stats;
+    const s = {
+      radius: st.radius, hp: st.hp, armor: st.armor, accel: st.accel,
+      maxSpeed: st.maxSpeed, drag: st.drag, range: st.range, reload: st.reload,
+      shot: { speed: st.speed || cfg.shot.speed, damage: st.damage, spread: st.spread, shotR: st.shotR, kind: t.shotKind || type, life: st.life || cfg.shot.life },
+    };
+    applyUpgrades(cfg, s, up);
+    return s;
+  }
+
+  /* the size of a rock decides how tough it is: one table, used at spawn and on impact */
+  function asteroidTier(cfg, r) {
+    const tiers = cfg.asteroid.tiers;
+    return tiers.find(t => r <= t.upTo) || tiers[tiers.length - 1];
+  }
+
+  /* an enemy lineup is drawn at random from the kinds this level allows, then the promised ones
+     are forced in: ice from level 5, lava from 10, two bubbly on the last level */
+  function enemyLineup(cfg, level, rng) {
+    const n = cfg.levels.indexOf(level) + 1;
+    const pool = Object.entries(cfg.types)
+      .filter(([, t]) => (t.enemyFrom || 99) <= n)
+      .map(([k]) => k);
+    const pick = pool.length ? pool : ['rocky'];
+    const types = level.enemies.map(e => e.type || pick[Math.floor(rng() * pick.length)]);
+    /* force the promised kinds without overwriting one promise with another */
+    const need = {};
+    for (const rule of cfg.enemy.ensure || []) {
+      if (n >= rule.from) need[rule.type] = Math.max(need[rule.type] || 0, rule.count);
+    }
+    const have = {};
+    for (const t of types) have[t] = (have[t] || 0) + 1;
+    for (const [type, count] of Object.entries(need)) {
+      let deficit = count - (have[type] || 0);
+      for (let k = 0; deficit > 0 && k < types.length; k++) {
+        const t = types[k];
+        const spare = (have[t] || 0) - (need[t] || 0);
+        if (t !== type && spare > 0) { have[t]--; have[type] = (have[type] || 0) + 1; types[k] = type; deficit--; }
+      }
+    }
+    /* the promised planets must not always sit in the same slot: shuffle the lineup */
+    for (let i = types.length - 1; i > 0; i--) {
+      const j = Math.floor(rng() * (i + 1));
+      [types[i], types[j]] = [types[j], types[i]];
+    }
+    return types;
+  }
+
+  function makePlanet(cfg, x, y) {
+    return { cfg, x, y, vx: 0, vy: 0, hp: cfg.hp, cool: 0, alive: true };
+  }
+
+  function createWorld(level, cfg, seed = 1, stats) {
+    const rng = mulberry32(seed);
+    const w = { cfg, level, t: 0, status: 'play', rng, shots: [], asteroids: [], bursts: [] };
+    w.player = makePlanet(stats || cfg.player, cfg.world.w * 0.2, cfg.world.h * 0.5);
+    const types = enemyLineup(cfg, level, rng);
+    w.enemies = level.enemies.map((e, i) => {
+      const stats = enemyStats(cfg, { ...e, type: types[i] });
+      const y = cfg.world.h * (0.25 + 0.5 * (level.enemies.length === 1 ? 0.5 : i / (level.enemies.length - 1)));
+      return makePlanet(stats, cfg.world.w * 0.8, y);
+    });
+    const bodies = [w.player, ...w.enemies];
+    for (let i = 0; i < level.asteroids; i++) {
+      let x, y, tries = 0;
+      do {
+        x = 40 + rng() * (cfg.world.w - 80);
+        y = 40 + rng() * (cfg.world.h - 80);
+      } while (tries++ < 40 && bodies.some(p => Math.hypot(p.x - x, p.y - y) < p.cfg.radius + 160));
+      const r = cfg.asteroid.radius[0] + rng() * (cfg.asteroid.radius[1] - cfg.asteroid.radius[0]);
+      const a = rng() * TAU, v = cfg.asteroid.drift * (0.4 + rng() * 0.8);
+      const tier = asteroidTier(cfg, r);
+      w.asteroids.push({ x, y, vx: Math.cos(a) * v, vy: Math.sin(a) * v, r, hp: tier.hp, dmg: tier.damage });
+    }
+    return w;
+  }
+
+  function damageTo(shot, target) {
+    return Math.max(1, shot.damage - target.cfg.armor);
+  }
+
+  function thrust(body, ax, ay, dt, limit) {
+    const c = body.cfg;
+    const top = limit || c.maxSpeed;
+    body.vx += ax * c.accel * dt;
+    body.vy += ay * c.accel * dt;
+    const k = Math.exp(-c.drag * dt);
+    body.vx *= k; body.vy *= k;
+    const sp = Math.hypot(body.vx, body.vy);
+    if (sp > top) { body.vx *= top / sp; body.vy *= top / sp; }
+    body.x += body.vx * dt;
+    body.y += body.vy * dt;
+    const r = c.radius;
+    if (body.x < r) { body.x = r; body.vx = Math.abs(body.vx) * 0.3; }
+    if (body.x > c.worldW - r) { body.x = c.worldW - r; body.vx = -Math.abs(body.vx) * 0.3; }
+    if (body.y < r) { body.y = r; body.vy = Math.abs(body.vy) * 0.3; }
+    if (body.y > c.worldH - r) { body.y = c.worldH - r; body.vy = -Math.abs(body.vy) * 0.3; }
+  }
+
+  function nearestTarget(w, from) {
+    let best = null, bd = Infinity;
+    for (const e of w.enemies) {
+      if (!e.alive) continue;
+      const d = dist(from, e);
+      if (d < bd) { bd = d; best = e; }
+    }
+    return { target: best, d: bd };
+  }
+
+  function shoot(w, shooter, target) {
+    const c = shooter.cfg;
+    if (shooter.cool > 0 || !target) return false;
+    if (dist(shooter, target) > c.range) return false;
+    const a = Math.atan2(target.y - shooter.y, target.x - shooter.x);
+    /* spawn outside the hull *and* outside the projectile, or a big gas cloud covers its own planet */
+    const out = c.radius + (c.shot.shotR || 0) * 0.6;
+    w.shots.push({
+      x: shooter.x + Math.cos(a) * out,
+      y: shooter.y + Math.sin(a) * out,
+      vx: Math.cos(a) * c.shot.speed,
+      vy: Math.sin(a) * c.shot.speed,
+      damage: c.shot.damage,
+      kind: c.shot.kind,
+      r: c.shot.shotR || w.cfg.shot.radius,
+      turn: c.shot.spread * w.cfg.shot.turnGain, // rad/s: bigger spread = tighter chase
+      owner: shooter,
+      life: c.shot.life || w.cfg.shot.life,
+    });
+    shooter.cool = c.reload;
+    return true;
+  }
+
+  function hurt(planet, amount) {
+    planet.hp = Math.max(0, planet.hp - amount);
+    if (planet.hp === 0) planet.alive = false;
+  }
+
+  function step(w, dt, input) {
+    if (w.status !== 'play') return w;
+    dt = Math.min(dt, 0.05);
+    w.t += dt;
+    const { player, enemies, asteroids, shots, cfg } = w;
+    const P = player.cfg;
+    P.worldW = cfg.world.w; P.worldH = cfg.world.h;
+    for (const e of enemies) { e.cfg.worldW = cfg.world.w; e.cfg.worldH = cfg.world.h; }
+
+    /* player */
+    let ix = input.x || 0, iy = input.y || 0;
+    const il = Math.hypot(ix, iy);
+    if (il > 0) { ix /= il; iy /= il; }
+    thrust(player, ix, iy, dt);
+    player.cool = Math.max(0, player.cool - dt);
+    player.ramCool = Math.max(0, (player.ramCool || 0) - dt);
+    if (input.fire) {
+      const { target } = nearestTarget(w, player);
+      shoot(w, player, target);
+    }
+
+    /* enemies: crawl in, hold at range, shoot */
+    for (const e of enemies) {
+      if (!e.alive) continue;
+      e.cool = Math.max(0, e.cool - dt);
+      e.ramCool = Math.max(0, (e.ramCool || 0) - dt);
+      const d = dist(e, player);
+      const want = e.cfg.range * e.cfg.hold;
+      let ax = d > want ? (player.x - e.x) / d : 0;
+      let ay = d > want ? (player.y - e.y) / d : 0;
+      if (d <= want) {
+        /* in combat it jinks: a new random acceleration now and then, biased sideways
+           against whatever shot is closest, so it is not a sitting target */
+        e.jinkT = (e.jinkT || 0) - dt;
+        if (e.jinkT <= 0) {
+          e.jinkT = w.cfg.enemy.jinkEvery * (0.6 + w.rng() * 0.9);
+          let near = null, nd = Infinity;
+          for (const s of shots) {
+            if (s.owner === e) continue;
+            const dd = dist(s, e);
+            if (dd < nd && dd < e.cfg.range) { nd = dd; near = s; }
+          }
+          if (near) {
+            const away = Math.atan2(e.y - near.y, e.x - near.x);
+            e.jink = away + (w.rng() < 0.5 ? 1 : -1) * (Math.PI / 2) * (0.75 + w.rng() * 0.5);
+          } else {
+            e.jink = w.rng() * TAU;
+          }
+          e.jinkSide = w.rng() < 0.5 ? 1 : -1;
+        }
+        /* dodge, but keep the fighting distance: too close and it backs off a little */
+        const nx = (player.x - e.x) / d, ny = (player.y - e.y) / d;
+        const back = d < want * 0.8 ? -0.9 : 0;
+        ax = Math.cos(e.jink) * e.jinkSide + nx * back;
+        ay = Math.sin(e.jink) * e.jinkSide + ny * back;
+      }
+      /* flow around allies: a gentle sideways push instead of ramming them */
+      for (const o of enemies) {
+        if (o === e || !o.alive) continue;
+        const dd = dist(e, o);
+        const keep = (e.cfg.radius + o.cfg.radius) * 2.2;
+        if (dd > 0 && dd < keep) {
+          const k = (keep - dd) / keep;
+          ax += ((e.x - o.x) / dd) * k * 2.2;
+          ay += ((e.y - o.y) / dd) * k * 2.2;
+        }
+      }
+      const mag = Math.hypot(ax, ay);
+      if (mag > 1) { ax /= mag; ay /= mag; }
+      /* outside its firing range it has not "seen" the player yet and crawls at half speed */
+      const seen = d <= e.cfg.range;
+      thrust(e, ax, ay, dt, seen ? e.cfg.maxSpeed : e.cfg.maxSpeed * 0.5);
+      shoot(w, e, player);
+    }
+
+    /* planets must not overlap */
+    for (let i = 0; i < enemies.length; i++) {
+      /* allies never hurt each other, they only refuse to overlap */
+      for (let j = i + 1; j < enemies.length; j++) separate(w, enemies[i], enemies[j], false);
+      separate(w, player, enemies[i]);
+    }
+
+    /* shots */
+    for (let i = shots.length - 1; i >= 0; i--) {
+      const s = shots[i];
+      steer(w, s, dt);
+      s.x += s.vx * dt; s.y += s.vy * dt;
+      s.life -= dt;
+      /* an invisible projectile is not worth simulating: it dies exactly at the arena border */
+      if (s.x < 0 || s.y < 0 || s.x > cfg.world.w || s.y > cfg.world.h) {
+        shots.splice(i, 1);
+        continue;
+      }
+      let dead = s.life <= 0, hit = false;
+      for (const p of [player, ...enemies]) {
+        if (dead) break;
+        if (p === s.owner || !p.alive) continue;
+        if (dist(s, p) < p.cfg.radius) {
+          hurt(p, damageTo(s, p));
+          dead = hit = true;
+        }
+      }
+      for (const a of asteroids) {
+        if (dead) break;
+        if (dist(s, a) < a.r) {
+          a.hp--;
+          dead = hit = true;
+          if (a.hp <= 0) asteroids.splice(asteroids.indexOf(a), 1);
+        }
+      }
+      if (dead) {
+        /* a tiny pop on impact, a fainter one when the shot simply burns out */
+        /* a huge gas cloud still pops small: the puff is about the hit, not the picture */
+        w.bursts.push({ x: s.x, y: s.y, r: Math.min(16, Math.max(4, (s.r || 6) * (hit ? 1.2 : 0.8))), kind: s.kind, hit });
+        shots.splice(i, 1);
+      }
+    }
+
+    /* asteroids drift, bounce, and smash into planets */
+    for (let i = asteroids.length - 1; i >= 0; i--) {
+      const a = asteroids[i];
+      a.x += a.vx * dt; a.y += a.vy * dt;
+      if (a.x < a.r || a.x > cfg.world.w - a.r) { a.vx *= -1; a.x = clamp(a.x, a.r, cfg.world.w - a.r); }
+      if (a.y < a.r || a.y > cfg.world.h - a.r) { a.vy *= -1; a.y = clamp(a.y, a.r, cfg.world.h - a.r); }
+      for (const p of [player, ...enemies]) {
+        if (!p.alive) continue;
+        if (dist(a, p) < a.r + p.cfg.radius * 0.9) {
+          hurt(p, Math.max(1, (a.dmg || asteroidTier(cfg, a.r).damage) - p.cfg.armor));
+          const ang = Math.atan2(a.y - p.y, a.x - p.x);
+          w.bursts.push({
+            x: p.x + Math.cos(ang) * p.cfg.radius * 0.92,
+            y: p.y + Math.sin(ang) * p.cfg.radius * 0.92,
+            r: Math.min(30, 10 + a.r * 0.6), kind: 'asteroid', hit: true, dur: 0.38,
+          });
+          asteroids.splice(i, 1);
+          break;
+        }
+      }
+    }
+
+    if (!player.alive) w.status = 'lose';
+    else if (enemies.every(e => !e.alive)) w.status = 'win';
+    return w;
+  }
+
+  /* a shot turns toward its nearest target, but no faster than its turn rate allows */
+  function steer(w, s, dt) {
+    if (!s.turn) return;
+    const foes = s.owner === w.player ? w.enemies : [w.player];
+    let best = null, bd = Infinity;
+    for (const f of foes) {
+      if (!f.alive) continue;
+      const d = dist(s, f);
+      if (d < bd) { bd = d; best = f; }
+    }
+    if (!best) return;
+    const want = Math.atan2(best.y - s.y, best.x - s.x);
+    const a = Math.atan2(s.vy, s.vx);
+    const diff = ((want - a + Math.PI * 3) % TAU) - Math.PI;
+    const na = a + clamp(diff, -s.turn * dt, s.turn * dt);
+    const sp = Math.hypot(s.vx, s.vy);
+    s.vx = Math.cos(na) * sp;
+    s.vy = Math.sin(na) * sp;
+  }
+
+  function separate(w, a, b, hurt = true) {
+    if (!a.alive || !b.alive) return;
+    const d = dist(a, b);
+    const min = a.cfg.radius + b.cfg.radius;
+    if (d >= min || d === 0) return;
+    /* a collision hurts both sides: 25% of their own maximum health, then a cooldown
+       so grinding against each other does not delete a planet in a second */
+    if (hurt) {
+      const ram = w.cfg.ram;
+      const bump = !(a.ramCool > 0) || !(b.ramCool > 0);
+      if (!(a.ramCool > 0)) { a.hp = Math.max(0, a.hp - Math.max(a.cfg.hp, 1) * ram.share); a.ramCool = ram.cooldown; if (a.hp === 0) a.alive = false; }
+      if (!(b.ramCool > 0)) { b.hp = Math.max(0, b.hp - Math.max(b.cfg.hp, 1) * ram.share); b.ramCool = ram.cooldown; if (b.hp === 0) b.alive = false; }
+      /* a ram is a real hit: show it where the hulls touch */
+      if (bump) w.bursts.push({ x: (a.x + b.x) / 2, y: (a.y + b.y) / 2, r: 26, kind: 'ram', hit: true, dur: 0.42 });
+      if (!a.alive || !b.alive) return;
+    }
+    const nx = (b.x - a.x) / d, ny = (b.y - a.y) / d;
+    const push = (min - d) / 2;
+    a.x -= nx * push; a.y -= ny * push;
+    b.x += nx * push; b.y += ny * push;
+    const rel = (b.vx - a.vx) * nx + (b.vy - a.vy) * ny;
+    if (rel < 0) {
+      a.vx += nx * rel * 0.5; a.vy += ny * rel * 0.5;
+      b.vx -= nx * rel * 0.5; b.vy -= ny * rel * 0.5;
+    }
+  }
+
+  const api = { createWorld, step, shoot, steer, damageTo, makePlanet, playerStats, enemyStats, applyUpgrades, asteroidTier, enemyLineup, mulberry32 };
+  root.Sim = api;
+  if (typeof module !== 'undefined') module.exports = api;
+})(typeof self !== 'undefined' ? self : globalThis);
+
+</script>
+<script>
+/* Drawing only: reads world state, never changes it. */
+(function (root) {
+  /* every planet throws its own projectile: each one reads at a glance */
+  function drawShot(ctx, s, x, y, mine) {
+    const R = s.r || 5;
+    const ang = Math.atan2(s.vy, s.vx);
+    ctx.save();
+    ctx.translate(x, y);
+    switch (s.kind) {
+      case 'water': {
+        ctx.rotate(ang);
+        ctx.fillStyle = 'rgba(120,215,255,.28)';
+        ctx.beginPath();
+        ctx.ellipse(-R * 1.6, 0, R * 2.4, R * 0.9, 0, 0, Math.PI * 2);
+        ctx.fill();
+        ctx.fillStyle = '#bfefff';
+        ctx.beginPath();
+        ctx.ellipse(0, 0, R * 1.25, R, 0, 0, Math.PI * 2);
+        ctx.fill();
+        ctx.fillStyle = '#ffffff';
+        ctx.beginPath();
+        ctx.arc(R * 0.3, -R * 0.3, R * 0.4, 0, Math.PI * 2);
+        ctx.fill();
+        break;
+      }
+      case 'rocky': {
+        ctx.rotate(ang * 0.25);
+        ctx.fillStyle = '#6d6a63';
+        ctx.beginPath();
+        for (let i = 0; i < 5; i++) {
+          const a = (i / 5) * Math.PI * 2;
+          const rr = R * (i % 2 ? 1.25 : 0.85);
+          i ? ctx.lineTo(Math.cos(a) * rr, Math.sin(a) * rr) : ctx.moveTo(Math.cos(a) * rr, Math.sin(a) * rr);
+        }
+        ctx.closePath();
+        ctx.fill();
+        ctx.fillStyle = '#918d84';
+        ctx.beginPath();
+        ctx.arc(-R * 0.25, -R * 0.25, R * 0.42, 0, Math.PI * 2);
+        ctx.fill();
+        break;
+      }
+      case 'gas': {
+        ctx.fillStyle = mine ? 'rgba(180,150,255,.30)' : 'rgba(255,150,150,.28)';
+        ctx.beginPath();
+        ctx.arc(0, 0, R * 1.5, 0, Math.PI * 2);
+        ctx.arc(-R * 0.7, R * 0.4, R * 0.9, 0, Math.PI * 2);
+        ctx.arc(R * 0.6, -R * 0.5, R * 0.8, 0, Math.PI * 2);
+        ctx.fill();
+        ctx.fillStyle = mine ? 'rgba(220,205,255,.55)' : 'rgba(255,205,205,.5)';
+        ctx.beginPath();
+        ctx.arc(0, 0, R * 0.7, 0, Math.PI * 2);
+        ctx.fill();
+        break;
+      }
+      case 'ice': {
+        ctx.rotate(ang);
+        ctx.fillStyle = 'rgba(200,240,255,.35)';
+        ctx.beginPath();
+        ctx.moveTo(R * 2.6, 0); ctx.lineTo(-R, R * 0.7); ctx.lineTo(-R, -R * 0.7);
+        ctx.closePath();
+        ctx.fill();
+        ctx.fillStyle = '#eafaff';
+        ctx.beginPath();
+        ctx.moveTo(R * 1.6, 0); ctx.lineTo(-R * 0.6, R * 0.8); ctx.lineTo(-R * 0.2, 0); ctx.lineTo(-R * 0.6, -R * 0.8);
+        ctx.closePath();
+        ctx.fill();
+        break;
+      }
+      case 'lava': {
+        ctx.rotate(ang * 0.2);
+        ctx.fillStyle = 'rgba(255,140,60,.30)';
+        ctx.beginPath();
+        ctx.arc(0, 0, R * 1.7, 0, Math.PI * 2);
+        ctx.fill();
+        ctx.fillStyle = '#ff8a3a';
+        ctx.beginPath();
+        for (let i = 0; i < 6; i++) {
+          const a = (i / 6) * Math.PI * 2;
+          const rr = R * (i % 2 ? 1.2 : 0.8);
+          i ? ctx.lineTo(Math.cos(a) * rr, Math.sin(a) * rr) : ctx.moveTo(Math.cos(a) * rr, Math.sin(a) * rr);
+        }
+        ctx.closePath();
+        ctx.fill();
+        ctx.fillStyle = '#ffd08a';
+        ctx.beginPath();
+        ctx.arc(0, 0, R * 0.35, 0, Math.PI * 2);
+        ctx.fill();
+        break;
+      }
+      default: { // bubbly
+        ctx.strokeStyle = mine ? 'rgba(190,240,255,.85)' : 'rgba(255,200,210,.85)';
+        ctx.lineWidth = 1.6;
+        ctx.beginPath();
+        ctx.arc(0, 0, R, 0, Math.PI * 2);
+        ctx.stroke();
+        ctx.fillStyle = mine ? 'rgba(150,220,255,.22)' : 'rgba(255,160,180,.22)';
+        ctx.beginPath();
+        ctx.arc(0, 0, R, 0, Math.PI * 2);
+        ctx.fill();
+        ctx.fillStyle = 'rgba(255,255,255,.75)';
+        ctx.beginPath();
+        ctx.arc(-R * 0.35, -R * 0.35, R * 0.3, 0, Math.PI * 2);
+        ctx.fill();
+      }
+    }
+    ctx.restore();
+    }
+
+  function stars(seed, count, w, h) {
+    const rng = Sim.mulberry32(seed);
+    const list = [];
+    for (let i = 0; i < count; i++) list.push({ x: rng() * w, y: rng() * h, r: 0.4 + rng() * 1.4, a: 0.25 + rng() * 0.6, d: 0.3 + rng() * 0.7 });
+    return list;
+  }
+
+  function createRenderer(canvas) {
+    const ctx = canvas.getContext('2d');
+    let vw = 0, vh = 0, dpr = 1;
+    const sky = stars(7, 420, 4000, 4000);
+    const cam = { x: 0, y: 0 };
+
+    function resize() {
+      dpr = Math.min(2, window.devicePixelRatio || 1);
+      vw = canvas.clientWidth; vh = canvas.clientHeight;
+      canvas.width = Math.round(vw * dpr);
+      canvas.height = Math.round(vh * dpr);
+      ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
+    }
+
+    function follow(target, dt) {
+      const k = 1 - Math.exp(-6 * dt);
+      cam.x += (target.x - cam.x) * k;
+      cam.y += (target.y - cam.y) * k;
+    }
+
+    function snap(target) { cam.x = target.x; cam.y = target.y; }
+
+    function sx(x) { return x - cam.x + vw / 2; }
+    function sy(y) { return y - cam.y + vh / 2; }
+
+    function drawSky(world) {
+      ctx.fillStyle = '#05070f';
+      ctx.fillRect(0, 0, vw, vh);
+      for (const s of sky) {
+        /* parallax: far stars barely move */
+        let x = (s.x - cam.x * s.d) % 4000;
+        let y = (s.y - cam.y * s.d) % 4000;
+        if (x < 0) x += 4000;
+        if (y < 0) y += 4000;
+        if (x > vw + 4 || y > vh + 4) continue;
+        ctx.globalAlpha = s.a * (0.75 + 0.25 * Math.sin(world.t * 2 + s.x));
+        ctx.fillStyle = '#cfe2ff';
+        ctx.beginPath();
+        ctx.arc(x, y, s.r, 0, Math.PI * 2);
+        ctx.fill();
+      }
+      ctx.globalAlpha = 1;
+    }
+
+    /* the world ends here; without a visible line it feels like an invisible wall */
+    function drawBorder(world) {
+      const x0 = sx(0), y0 = sy(0);
+      const w = world.cfg.world.w, h = world.cfg.world.h;
+      ctx.strokeStyle = 'rgba(110,170,255,.10)';
+      ctx.lineWidth = 10;
+      ctx.strokeRect(x0, y0, w, h);
+      ctx.strokeStyle = 'rgba(130,190,255,.42)';
+      ctx.lineWidth = 1.5;
+      ctx.strokeRect(x0, y0, w, h);
+    }
+
+    function drawAsteroids(list) {
+      for (const a of list) {
+        const x = sx(a.x), y = sy(a.y);
+        if (x < -80 || y < -80 || x > vw + 80 || y > vh + 80) continue;
+        ctx.fillStyle = '#4a4f5c';
+        ctx.beginPath();
+        ctx.arc(x, y, a.r, 0, Math.PI * 2);
+        ctx.fill();
+        ctx.fillStyle = '#5f6675';
+        ctx.beginPath();
+        ctx.arc(x - a.r * 0.25, y - a.r * 0.2, a.r * 0.55, 0, Math.PI * 2);
+        ctx.fill();
+        ctx.fillStyle = '#33373f';
+        ctx.beginPath();
+        ctx.arc(x + a.r * 0.35, y + a.r * 0.3, a.r * 0.28, 0, Math.PI * 2);
+        ctx.fill();
+        if (a.hp < 2) {
+          ctx.strokeStyle = 'rgba(255,180,120,.7)';
+          ctx.lineWidth = 1.5;
+          ctx.beginPath();
+          ctx.moveTo(x - a.r * 0.5, y - a.r * 0.6);
+          ctx.lineTo(x + a.r * 0.1, y + a.r * 0.3);
+          ctx.stroke();
+        }
+      }
+    }
+
+    function drawShots(list, owner) {
+      for (const s of list) {
+        const x = sx(s.x), y = sy(s.y);
+        if (x < -30 || y < -30 || x > vw + 30 || y > vh + 30) continue;
+        drawShot(ctx, s, x, y, s.owner === owner);
+      }
+    }
+
+    /* only the player's own reach is shown: enemy circles were clutter */
+    function drawRanges(world) {
+      if (!world.player.alive) return;
+      ctx.setLineDash([6, 7]);
+      ctx.lineWidth = 1.2;
+      ctx.strokeStyle = 'rgba(110,200,255,.30)';
+      ctx.beginPath();
+      ctx.arc(sx(world.player.x), sy(world.player.y), world.player.cfg.range, 0, Math.PI * 2);
+      ctx.stroke();
+      ctx.setLineDash([]);
+    }
+
+    function drawPlanet(p, sprite, accent, isPlayer) {
+      const x = sx(p.x), y = sy(p.y), R = p.cfg.radius;
+      if (sprite && sprite.canvas) {
+        const d = R * 2 * (sprite.size / sprite.disc);
+        ctx.drawImage(sprite.canvas, x - d / 2, y - d / 2, d, d);
+      } else {
+        ctx.fillStyle = accent;
+        ctx.beginPath();
+        ctx.arc(x, y, R, 0, Math.PI * 2);
+        ctx.fill();
+      }
+      ctx.strokeStyle = isPlayer ? 'rgba(120,220,255,.55)' : 'rgba(255,120,120,.5)';
+      ctx.lineWidth = 2;
+      ctx.beginPath();
+      ctx.arc(x, y, R + 3, 0, Math.PI * 2);
+      ctx.stroke();
+
+      /* health bar */
+      const w = R * 2.2, h = 5, top = y - R - 16;
+      ctx.fillStyle = 'rgba(0,0,0,.45)';
+      ctx.fillRect(x - w / 2, top, w, h);
+      ctx.fillStyle = isPlayer ? '#5fd0a0' : '#ef6a6a';
+      ctx.fillRect(x - w / 2, top, w * (p.hp / p.cfg.hp), h);
+    }
+
+    /* a planet you cannot see still has to be findable */
+    function drawMarkers(enemies) {
+      const m = 30;
+      for (const e of enemies) {
+        if (!e.alive) continue;
+        const x = sx(e.x), y = sy(e.y);
+        if (x > m && x < vw - m && y > m && y < vh - m) continue;
+        const dx = x - vw / 2, dy = y - vh / 2;
+        const a = Math.atan2(dy, dx);
+        const t = Math.min((vw / 2 - m) / Math.max(0.001, Math.abs(Math.cos(a))), (vh / 2 - m) / Math.max(0.001, Math.abs(Math.sin(a))));
+        const px = vw / 2 + Math.cos(a) * t, py = vh / 2 + Math.sin(a) * t;
+        ctx.fillStyle = 'rgba(255,110,110,.85)';
+        ctx.beginPath();
+        ctx.arc(px, py, 5, 0, Math.PI * 2);
+        ctx.fill();
+        ctx.strokeStyle = 'rgba(255,120,120,.45)';
+        ctx.lineWidth = 2;
+        ctx.beginPath();
+        ctx.arc(px, py, 11, 0, Math.PI * 2);
+        ctx.stroke();
+      }
+    }
+
+    /* a planet that runs out of health blows up: flash, shell, debris.
+       A shot that lands or burns out gets the same shape, small and tinted by its kind. */
+    const TINT = {
+      water: [130, 195, 255], gas: [205, 175, 255], rocky: [215, 205, 185],
+      ice: [190, 240, 255], lava: [255, 160, 80], bubbly: [255, 150, 205],
+      ram: [255, 210, 150], asteroid: [225, 215, 195],
+    };
+    function drawFx(list) {
+      for (const f of list) {
+        const k = Math.min(1, f.t / f.dur);
+        const x = sx(f.x), y = sy(f.y), R = f.r;
+        const [tr, tg, tb] = TINT[f.kind] || [255, 175, 90];
+        const small = R < 18;
+        if (k < 0.4) {
+          const a = 1 - k / 0.4;
+          const g = ctx.createRadialGradient(x, y, 0, x, y, R * 2.8);
+          g.addColorStop(0, `rgba(255,250,240,${0.95 * a})`);
+          g.addColorStop(0.4, `rgba(${tr},${tg},${tb},${0.6 * a})`);
+          g.addColorStop(1, `rgba(${tr},${tg},${tb},0)`);
+          ctx.fillStyle = g;
+          ctx.beginPath();
+          ctx.arc(x, y, R * 2.8, 0, Math.PI * 2);
+          ctx.fill();
+        }
+        const shell = R * (1 + 2.4 * k);
+        ctx.strokeStyle = `rgba(${tr},${tg},${tb},${0.85 * (1 - k)})`;
+        ctx.lineWidth = Math.max(1, (1 - k) * R * 0.38);
+        ctx.beginPath();
+        ctx.arc(x, y, shell, 0, Math.PI * 2);
+        ctx.stroke();
+        const shards = small ? 5 : 16;
+        for (let i = 0; i < shards; i++) {
+          const a = i * 2.39996 + (i % 3) * 0.4;
+          const sp = R * (1.1 + ((i * 37) % 11) / 11 * 2.1);
+          const px = x + Math.cos(a) * sp * k * 1.5;
+          const py = y + Math.sin(a) * sp * k * 1.5;
+          ctx.fillStyle = `rgba(${tr},${tg},${tb},${0.9 * (1 - k)})`;
+          ctx.beginPath();
+          ctx.arc(px, py, Math.max(0.8, R * 0.13 * (1 - k)), 0, Math.PI * 2);
+          ctx.fill();
+        }
+      }
+    }
+
+    function draw(world, sprites, fx) {
+      drawSky(world);
+      drawBorder(world);
+      drawAsteroids(world.asteroids);
+      drawRanges(world);
+      drawShots(world.shots, world.player);
+      for (const e of world.enemies) if (e.alive) drawPlanet(e, sprites.get(e), '#b874d8', false);
+      if (world.player.alive) drawPlanet(world.player, sprites.get(world.player), '#5aa0e0', true);
+      if (fx) drawFx(fx);
+      drawMarkers(world.enemies);
+    }
+
+    return { resize, follow, snap, draw, cam, get vw() { return vw; }, get vh() { return vh; } };
+  }
+
+  /* a small canvas with one projectile, drawn by the same code as in battle */
+  function shotThumb(kind, size = 30, r) {
+    const dpr = Math.min(2, window.devicePixelRatio || 1);
+    const c = document.createElement('canvas');
+    c.width = c.height = Math.round(size * dpr);
+    c.style.width = c.style.height = size + 'px';
+    const g = c.getContext('2d');
+    g.scale(dpr, dpr);
+    drawShot(g, { kind, r: r || size * 0.24, vx: 1, vy: 0 }, size / 2, size / 2, true);
+    return c;
+  }
+
+  root.Render = { createRenderer, shotThumb };
+})(typeof self !== 'undefined' ? self : globalThis);
+
+</script>
+<script>
+/* Browser shell: screens, save, input, the loop. */
+(function () {
+  const canvas = document.getElementById('game');
+  const R = Render.createRenderer(canvas);
+  const input = { x: 0, y: 0, fire: false };
+  const keys = new Set();
+
+  /* an enemy planet looks like its type, so the projectile it throws matches what you see */
+  const ENEMY_LOOKS = {
+    rocky: { seed: 'enemy-ash', c1: '#8a6a5a', c2: '#b8764a', det: 1.1 },
+    gas: { seed: 'enemy-wind', c1: '#8f6fbf', c2: '#d09a54', det: 1.2 },
+    ice: { seed: 'enemy-frost', c1: '#6d9dc0', c2: '#bfe6f2', det: 1.1 },
+    lava: { seed: 'enemy-ember', c1: '#7a2a18', c2: '#ff9a3c', det: 1.1 },
+    water: { seed: 'enemy-tide', c1: '#2e6fa8', c2: '#5f8f3f', det: 1.1 },
+    bubbly: { seed: 'enemy-foam', c1: '#c45a9a', c2: '#78cfa0', det: 1.1 },
+  };
+
+  /* every run starts from zero, except one number: total victories, which unlock planets.
+     file:// pages do get localStorage in Chrome; if it is blocked the game still runs, just forgets. */
+  const BEST_KEY = 'planet-war.best';
+  const readBest = () => {
+    try { return Math.max(0, parseInt(localStorage.getItem(BEST_KEY), 10) || 0); } catch (e) { return 0; }
+  };
+  const writeBest = n => {
+    try { localStorage.setItem(BEST_KEY, String(n)); } catch (e) { /* no storage, no unlocks */ }
+  };
+  const AUTO_KEY = 'planet-war.autofire';
+  const readAuto = () => {
+    try { return localStorage.getItem(AUTO_KEY) === '1'; } catch (e) { return false; }
+  };
+  const writeAuto = on => {
+    try { localStorage.setItem(AUTO_KEY, on ? '1' : '0'); } catch (e) { /* a setting nobody keeps */ }
+  };
+
+  const state = { type: 'water', up: { atmos: 0, rings: 0, size: 0, moon: 0, caps: 0, clouds: 0 }, unlocked: 1, best: readBest() };
+  let debug = false;
+  let autofire = readAuto();
+  /* once the first fight starts, the planet is locked until the run ends */
+  let runActive = false;
+  let runDone = false;          // the fifteenth level is cleared: this run is over
+
+  function freshRun() {
+    state.up = { atmos: 0, rings: 0, size: 0, moon: 0, caps: 0, clouds: 0 };
+    state.unlocked = 1;
+    runActive = false;
+    runDone = false;
+    world = null;
+  }
+
+  let world = null, levelIndex = 0, sprites = new Map(), lastT = 0, resultShown = false;
+  let screen = 'menu';
+  let resultAction = () => {};
+
+  const $ = id => document.getElementById(id);
+  const ui = $('ui');
+
+  function show(name) {
+    /* "Начать" means continue when a run is already going; a new planet only between runs */
+    if (name === 'start') name = runActive ? 'levels' : 'setup';
+    if (name === 'setup' && runActive) name = 'levels';
+    screen = name;
+    ui.style.display = name ? 'grid' : 'none';
+    document.querySelectorAll('#ui .card').forEach(c => c.classList.toggle('on', c.dataset.s === name));
+    document.body.classList.toggle('playing', !name);
+    if (name === 'setup') renderTypes();
+    if (name === 'levels') renderLevels();
+    if (name === 'menu') renderMenu();
+    if (name === 'settings') renderSettings();
+    if (name === 'upgrade') renderUpgrades();
+    if (name === 'help') renderHelp();
+  }
+
+  /* ---------- screens ---------- */
+  function planetImage(key) {
+    const look = { ...DEFAULTS, ...CFG.types[key].look, size: 200, scale: 1, rings: false, moon: false, caps: false, clouds: false };
+    return renderPlanet({ ...look, seed: 'pick-' + key }, 0);
+  }
+
+  function renderTypes() {
+    const box = $('typeCards');
+    box.innerHTML = '';
+    for (const [key, t] of Object.entries(CFG.types)) {
+      const s = Sim.playerStats(CFG, key, {});
+      const open = state.best >= t.unlockLevel;
+      const el = document.createElement('div');
+      el.className = 'pick' + (state.type === key && open ? ' sel' : '') + (open ? '' : ' locked');
+      el.innerHTML = `<div class="prev${open ? '' : ' dim'}">${planetImage(key)}</div>
+        <div class="t">${open ? t.label : '🔒 ' + t.label}</div>
+        <div class="n">${open ? t.note : `откроется после ${t.unlockLevel} уровня`}</div>
+        <div class="st">${open ? typeLines(s) : `пройдено уровней: ${state.best} из ${t.unlockLevel}`}</div>`;
+      if (open) el.onclick = () => { state.type = key; renderTypes(); };
+      box.appendChild(el);
+    }
+    const sub = document.querySelector('[data-s=setup] p.sub');
+    if (sub) sub.textContent = `Тип задаёт базовые характеристики. Улучшения добавляются после побед. Пройдено уровней: ${state.best} из ${CFG.levels.length}.`;
+  }
+
+  /* which upgrades a level's enemies carry, e.g. "атмосфера 3 · кольца 2" */
+  function enemyUpgradeNote(level) {
+    const best = {};
+    for (const e of level.enemies) {
+      for (const [k, v] of Object.entries(e.up || {})) best[k] = Math.max(best[k] || 0, v);
+    }
+    const parts = Object.entries(best).map(([k, v]) => `${CFG.upgrades[k].label.toLowerCase()} ${v}`);
+    return parts.length ? 'усилены: ' + parts.join(' · ') : '';
+  }
+
+  /* the planet you are flying right now, with everything you have bought for it.
+     Baked to a canvas so the body keeps its size and the rings are not what defines it. */
+  let levelThumbSeq = 0;
+  async function drawLevelPlanet() {
+    const slot = $('lvlPlanet');
+    if (!slot) return;
+    const mine = ++levelThumbSeq;
+    const look = upgradeLook(state.up, CFG.types[state.type].look);
+    const baked = await bakePlanet(look, 420);
+    if (!baked || mine !== levelThumbSeq) return;
+    const body = 26;                                  // body radius on screen, in CSS pixels
+    const d = Math.round(body * 2 * (baked.size / baked.disc));
+    const c = document.createElement('canvas');
+    c.width = c.height = d;
+    c.style.width = c.style.height = d + 'px';
+    c.getContext('2d').drawImage(baked.canvas, 0, 0, d, d);
+    slot.innerHTML = '';
+    slot.appendChild(c);
+  }
+
+  function renderLevels() {
+    const box = $('levelCards');
+    box.innerHTML = '';
+    drawLevelPlanet();
+    const s = Sim.playerStats(CFG, state.type, state.up);
+    $('levelSub').textContent = `${CFG.types[state.type].label.toLowerCase()} · здоровье ${s.hp} · защита ${s.armor} · урон ${s.shot.damage}`
+      + ` · улучшения: ${Object.entries(state.up).map(([k, v]) => `${CFG.upgrades[k].label} ${v}`).join(', ')}`;
+    CFG.levels.forEach((lv, i) => {
+      const open = i + 1 <= state.unlocked;
+      const el = document.createElement('div');
+      el.className = 'pick' + (open ? '' : ' locked');
+      el.innerHTML = `<div class="t">${lv.name}${open ? '' : ' 🔒'}</div>
+        <div class="n">${open ? `${lv.enemies.length} ${lv.enemies.length === 1 ? 'враг' : lv.enemies.length < 5 ? 'врага' : 'врагов'}<br>${lv.asteroids} астероидов` : 'закрыт'}</div>
+        ${open ? `<div class="st">${enemyUpgradeNote(lv)}</div>` : ''}`;
+      if (open) el.onclick = () => startLevel(i);
+      box.appendChild(el);
+    });
+  }
+
+  /* the preview is the player's own planet, just with this upgrade applied */
+  function preview(key, next) {
+    const look = { ...DEFAULTS, ...CFG.types[state.type].look, size: 180, scale: 1, rings: false, moon: false, caps: false, clouds: false };
+    if (key === 'atmos') return renderPlanet({ ...look, glow: 0.3 + next * 0.24 }, 0);
+    if (key === 'rings') return renderPlanet({ ...look, rings: true, ringColor: CFG.types[state.type].look.c2, ringTilt: 0.28 }, 0);
+    if (key === 'size') return renderPlanet({ ...look, scale: 1 + next * 0.11 }, 0);
+    if (key === 'moon') return renderPlanet({ ...look, moon: true, moonSize: 0.15 + next * 0.03, moonAngle: 210 }, 0);
+    if (key === 'caps') return renderPlanet({ ...look, caps: 1 + 0.7 * next }, 0);
+    if (key === 'clouds') return renderPlanet({ ...look, clouds: 1 + 1.2 * next }, 0);
+    return renderPlanet(look, 0);
+  }
+
+  function renderUpgrades() {
+    const box = $('upCards');
+    box.innerHTML = '';
+    let any = false;
+    for (const [key, u] of Object.entries(CFG.upgrades)) {
+      const lvl = state.up[key] | 0;
+      if (lvl >= CFG.maxUpgrade) continue;
+      any = true;
+      const el = document.createElement('div');
+      el.className = 'pick';
+      el.innerHTML = `<div class="prev">${preview(key, lvl + 1)}</div>
+        <div class="t">${u.label} <span class="up">→ ${lvl + 1}</span></div><div class="n">${u.note}</div>
+        <div class="dots">${'●'.repeat(lvl)}${'○'.repeat(CFG.maxUpgrade - lvl)}</div>`;
+      el.onclick = () => {
+        state.up[key] = lvl + 1;
+        renderLevels();
+        show('levels');
+      };
+      box.appendChild(el);
+    }
+    if (!any) {
+      const el = document.createElement('div');
+      el.className = 'pick';
+      el.style.cursor = 'default';
+      el.innerHTML = '<div class="t">Всё прокачано</div><div class="n">Дальше — только побеждать</div>';
+      box.appendChild(el);
+    }
+    const skip = $('skipUp');
+    if (skip) { skip.hidden = any; skip.textContent = 'К уровням'; }
+  }
+
+  /* words instead of numbers, so the help reads like a game and not a spreadsheet */
+  const say = (v, buckets) => {
+    for (const [max, word] of buckets) if (v < max) return word;
+    return buckets[buckets.length - 1][1];
+  };
+  const WORDING = {
+    hp: v => say(v, [[105, 'мало'], [130, 'среднее'], [165, 'высокое'], [1e9, 'очень высокое']]),
+    armor: v => say(v, [[2, 'малая'], [4, 'средняя'], [1e9, 'высокая']]),
+    damage: v => say(v, [[6, 'малый'], [10, 'средний'], [15, 'высокий'], [1e9, 'очень высокий']]),
+    range: v => say(v, [[420, 'малая'], [560, 'средняя'], [700, 'большая'], [1e9, 'очень большая']]),
+    speed: v => say(v, [[350, 'медленный'], [500, 'средний'], [650, 'быстрый'], [1e9, 'очень быстрый']]),
+    reload: v => say(v, [[0.3, 'очень быстрая'], [0.5, 'быстрая'], [0.75, 'средняя'], [1.0, 'долгая'], [1e9, 'очень долгая']]),
+    shotR: v => say(v, [[6, 'мелкий'], [9, 'средний'], [1e9, 'крупный']]),
+  };
+
+  /* the same words in the help and on the planet cards; DEBUG swaps them for numbers */
+  const v = (word, num, unit = '') => debug ? `<b>${num}${unit}</b>` : word;
+  function typeLines(s) {
+    return `здоровье ${v(WORDING.hp(s.hp), s.hp)} · защита ${v(WORDING.armor(s.armor), s.armor)} · урон ${v(WORDING.damage(s.shot.damage), s.shot.damage)}` +
+      `<br>дальность ${v(WORDING.range(s.range), s.range)} · перезарядка ${v(WORDING.reload(s.reload), s.reload, ' с')}`;
+  }
+
+  function renderHelp() {
+    const box = $('helpBody');
+    box.innerHTML = '';
+    for (const [key, t] of Object.entries(CFG.types)) {
+      const s = Sim.playerStats(CFG, key, {});
+      const open = state.best >= t.unlockLevel;
+      const el = document.createElement('div');
+      el.className = 'row-p';
+      el.innerHTML = `<div class="ph${open ? '' : ' dim'}">${planetImage(key)}</div>
+        <div class="info">
+          <div class="nm">${t.label} <i>— ${t.shotLabel}</i></div>
+          <div class="ln">${typeLines(s)}</div>
+          <div class="ln"><span class="proj"></span>снаряд: ${v(WORDING.speed(s.shot.speed), s.shot.speed)} · ${v(WORDING.shotR(s.shot.shotR), s.shot.shotR)}</div>
+          ${open ? '' : `<div class="lock">🔒 откроется после ${t.unlockLevel} уровня (пройдено ${state.best})</div>`}
+        </div>`;
+      /* the thumb scales with the real projectile, so a gas cloud looks bigger than a droplet */
+      /* scaled by the real size, but capped so the big gas cloud still fits its box */
+      const pr = Math.min(s.shot.shotR * 1.4, 9.5);
+      el.querySelector('.proj').appendChild(Render.shotThumb(s.shot.kind, 40, pr));
+      box.appendChild(el);
+    }
+  }
+
+  /* ---------- level flow ---------- */
+  /* rasterise one SVG into a canvas: the generator needs a size, a scale and its defaults */
+  function raster(look, px) {
+    return new Promise(resolve => {
+      const svg = renderPlanet({ ...DEFAULTS, ...look, size: px, scale: 1 }, 0);
+      const img = new Image();
+      img.onload = () => {
+        const c = document.createElement('canvas');
+        c.width = c.height = px;
+        const g = c.getContext('2d', { willReadFrequently: true });
+        g.drawImage(img, 0, 0, px, px);
+        resolve({ canvas: c, ctx: g });
+      };
+      img.onerror = () => resolve(null);
+      img.src = 'data:image/svg+xml;charset=utf-8,' + encodeURIComponent(svg);
+    });
+  }
+
+  /* upgrades must be visible on the planet itself, not only in numbers */
+  function upgradeLook(up, base) {
+    const u = up || {};
+    const L = { ...base };
+    if (u.atmos) L.glow = 0.3 + 0.24 * u.atmos;
+    if (u.rings) { L.rings = true; L.ringTilt = 0.26; L.ringColor = base.c2 || '#cfc3a8'; }
+    if (u.moon) { L.moon = true; L.moonSize = 0.15 + 0.035 * u.moon; L.moonAngle = 205; }
+    if (u.caps) L.caps = 1 + 0.7 * u.caps;
+    if (u.clouds) L.clouds = 1 + 1.2 * u.clouds;
+    return L;
+  }
+
+  async function bakePlanet(look, px) {
+    /* One bake, body measurement from the centre row: the planet body is one contiguous opaque
+       run through the middle. Rings and the moon sit apart from it, and the composition is scaled
+       around the body instead of the body being shrunk to fit the rings. */
+    /* keep whatever the upgrades made of caps and clouds: forcing true here flattened them */
+    const shot = await raster({ ...look, caps: look.caps || false, clouds: look.clouds || false }, px);
+    if (!shot) return null;
+    const row = shot.ctx.getImageData(0, Math.floor(px / 2), px, 1).data;
+    const mid = Math.floor(px / 2);
+    let a = mid, b = mid;
+    while (a > 0 && row[(a - 1) * 4 + 3] > 235) a--;
+    while (b < px - 1 && row[(b + 1) * 4 + 3] > 235) b++;
+    const disc = Math.max(2, b - a + 1);
+    return { canvas: shot.canvas, size: px, disc };
+  }
+
+  async function startLevel(i) {
+    runActive = true;
+    levelIndex = Math.max(0, Math.min(i, CFG.levels.length - 1));
+    const level = CFG.levels[levelIndex];
+    const stats = Sim.playerStats(CFG, state.type, state.up);
+    /* a fresh draw every time the level is entered: the enemy lineup is never known in advance */
+    world = Sim.createWorld(level, CFG, (Math.random() * 2 ** 31) | 0, stats);
+    sprites = new Map();
+    const playerLook = upgradeLook(state.up, { ...CFG.types[state.type].look, seed: 'player-' + state.type });
+    const jobs = [[world.player, playerLook],
+      ...world.enemies.map(e => [e, upgradeLook(e.cfg.up, {
+        ...ENEMY_LOOKS[e.cfg.type], seed: 'enemy-' + e.cfg.type + '-' + e.cfg.hp,
+      })])];
+    for (const [planet, look] of jobs) {
+      const sprite = await bakePlanet(look, Math.round(planet.cfg.radius * 7.5));
+      if (sprite) sprites.set(planet, sprite);
+    }
+    resultShown = false;
+    deathT = 0;
+    fx.length = 0;
+    $('levelName').textContent = level.name;
+    R.resize();
+    R.snap(world.player);
+    show(null);
+    lastT = performance.now();
+  }
+
+  function endLevel(win) {
+    resultShown = true;
+    if (win) {
+      state.unlocked = Math.max(state.unlocked, Math.min(levelIndex + 2, CFG.levels.length));
+      state.best = Math.max(state.best, levelIndex + 1);
+      writeBest(state.best);
+    }
+    const last = levelIndex === CFG.levels.length - 1;
+    const btn = $('resBtn');
+    const btn2 = $('resBtn2');
+    btn2.hidden = win;
+    $('resMenu').hidden = !win;
+    if (win && last) {
+      /* the campaign is over: the run cannot be continued, only a new one started */
+      runDone = true;
+      runActive = false;
+      $('resTitle').textContent = 'Кампания пройдена';
+      $('resText').textContent = `Все ${CFG.levels.length} уровней пройдены. Дальше — только новая игра с другой планетой.`;
+      btn.textContent = 'В меню';
+      resultAction = () => show('menu');
+      $('resMenu').hidden = true;
+    } else if (win) {
+      $('resTitle').textContent = 'Планета врага уничтожена';
+      $('resText').textContent = `Осталось здоровья: ${Math.round(world.player.hp)} из ${world.player.cfg.hp}`;
+      btn.textContent = 'Улучшение';
+      resultAction = () => show('upgrade');
+    } else {
+      /* defeat ends the run: a new planet, from the first level */
+      $('resTitle').textContent = 'Игра окончена';
+      $('resText').textContent = `Твоя планета уничтожена на ${levelIndex + 1}-м уровне. Забег начинается заново.`;
+      btn.textContent = 'Начать заново';
+      resultAction = () => { freshRun(); show('setup'); };
+      btn2.textContent = 'Выйти';
+      btn2.hidden = false;
+      btn2.onclick = () => { freshRun(); show('menu'); };
+    }
+    const canUpgrade = Object.entries(state.up).some(([k, v]) => (v | 0) < CFG.maxUpgrade);
+    if (win && !last && !canUpgrade) { btn.textContent = 'К уровням'; resultAction = () => show('levels'); }
+    show('result');
+  }
+
+  $('resBtn').addEventListener('click', () => resultAction());
+  /* Начать: mid-run it continues (the planet is locked), otherwise it asks for a planet */
+  function renderSettings() {
+    const b = $('debugBtn');
+    b.textContent = debug ? 'вкл' : 'выкл';
+    b.classList.toggle('on', debug);
+    const a = $('autoBtn');
+    a.textContent = autofire ? 'вкл' : 'выкл';
+    a.classList.toggle('on', autofire);
+  }
+  $('autoBtn').addEventListener('click', () => {
+    autofire = !autofire;
+    writeAuto(autofire);
+    renderSettings();
+  });
+  $('debugBtn').addEventListener('click', () => { debug = !debug; renderSettings(); renderHelp(); renderTypes(); });
+  $('resetBtn').addEventListener('click', () => {
+    try { localStorage.removeItem(BEST_KEY); } catch (e) { /* nothing to clear */ }
+    state.best = 0;
+    freshRun();
+    renderSettings();
+    $('resetBtn').textContent = 'Сброшено';
+    setTimeout(() => { $('resetBtn').textContent = 'Сбросить'; }, 1400);
+  });
+  document.querySelectorAll('#ui [data-go]').forEach(el => {
+    el.addEventListener('click', () => show(el.dataset.go));
+  });
+  /* Выход is a stub for now: nothing to close until the game is launched from a shell */
+
+  /* Меню: continue the run in progress, or start a fresh one with a new planet */
+  function renderMenu() {
+    const start = $('menuStart');
+    const fresh = $('menuNew');
+    if (runActive && !runDone) {
+      start.textContent = 'Продолжить';
+      start.dataset.go = '';
+      fresh.hidden = false;
+    } else {
+      start.textContent = runDone ? 'Новая игра' : 'Начать';
+      start.dataset.go = '';
+      fresh.hidden = true;
+    }
+  }
+
+  $('menuStart').addEventListener('click', () => {
+    if (runActive && !runDone) show('levels');
+    else { freshRun(); show('setup'); }
+  });
+  $('menuNew').addEventListener('click', () => { freshRun(); show('setup'); });
+
+  /* ---------- input ---------- */
+  function readInput() {
+    input.x = (keys.has('right') ? 1 : 0) - (keys.has('left') ? 1 : 0);
+    input.y = (keys.has('down') ? 1 : 0) - (keys.has('up') ? 1 : 0);
+    input.fire = keys.has('fire') || autofire;   /* autofire never overrides the manual button */
+  }
+
+  const MAP = {
+    KeyW: 'up', ArrowUp: 'up', KeyS: 'down', ArrowDown: 'down',
+    KeyA: 'left', ArrowLeft: 'left', KeyD: 'right', ArrowRight: 'right',
+    Space: 'fire',
+  };
+
+  addEventListener('keydown', e => {
+    if (e.code === 'Escape' && screen === null) { keys.clear(); show('menu'); return; }
+    const k = MAP[e.code];
+    if (!k) return;
+    if (e.code === 'Space' || e.code.startsWith('Arrow')) e.preventDefault();
+    keys.add(k);
+  });
+  addEventListener('keyup', e => {
+    const k = MAP[e.code];
+    if (k) keys.delete(k);
+  });
+  addEventListener('blur', () => keys.clear());
+  addEventListener('resize', () => R.resize());
+
+  /* effects and the short pause before the result card, so the explosion is actually seen */
+  const fx = [];
+  let deathT = 0;
+
+  function watchDeaths() {
+    const all = [world.player, ...world.enemies];
+    for (const p of all) {
+      if (p.alive || p.seenDead) continue;
+      p.seenDead = true;
+      fx.push({ x: p.x, y: p.y, r: p.cfg.radius, t: 0, dur: 1.15 });
+    }
+  }
+
+  /* one step of everything. Both the browser loop and the headless `advance` go through
+     it, so what a test sees is what a player sees. */
+  function tick(dt) {
+    if (!world) return;
+    const playing = screen === null && world.status === 'play';
+    if (playing) { readInput(); Sim.step(world, dt, input); }
+    watchDeaths();
+    /* micro explosions from shots live in the simulation, the renderer just draws them */
+    if (world.bursts.length) {
+      for (const b of world.bursts) fx.push({ x: b.x, y: b.y, r: b.r, t: 0, dur: b.dur || (b.hit ? 0.26 : 0.18), kind: b.kind });
+      world.bursts.length = 0;
+    }
+    for (let i = fx.length - 1; i >= 0; i--) {
+      fx[i].t += dt;
+      if (fx[i].t > fx[i].dur) fx.splice(i, 1);
+    }
+    R.follow(world.player, dt);
+    R.draw(world, sprites, fx);
+    /* the explosion gets a moment on screen before the card covers it */
+    if (screen === null && world.status !== 'play' && !resultShown) {
+      deathT += dt;
+      if (deathT > 1.25) endLevel(world.status === 'win');
+    }
+  }
+
+  function frame(now) {
+    const dt = Math.min(0.05, (now - lastT) / 1000 || 0);
+    lastT = now;
+    tick(dt);
+    requestAnimationFrame(frame);
+  }
+
+  /* tiny debug hook: lets a headless probe read state and fast-forward without a build step */
+  window.PlanetWar = {
+    get world() { return world; }, get sprites() { return sprites; }, get state() { return state; },
+    startLevel, show, keys, get autofire() { return autofire; },
+    advance(sec, dt = 1 / 60) {
+      for (let i = 0; i < Math.round(sec / dt); i++) tick(dt);
+      return world ? world.status : 'none';
+    },
+  };
+
+  R.resize();
+  show('menu');
+  requestAnimationFrame(frame);
+})();
+
+</script>
+</body>
+</html>

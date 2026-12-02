@@ -1,0 +1,193 @@
+<!doctype html>
+<html lang="ru">
+<head>
+<meta charset="utf-8"/>
+<meta name="viewport" content="width=device-width,initial-scale=1"/>
+<title>Planet War</title>
+<style>
+  *{box-sizing:border-box}
+  html,body{margin:0;height:100%;overflow:hidden;background:#05070f;color:#dfe8fb;
+    font:14px/1.45 -apple-system,BlinkMacSystemFont,"Segoe UI",Roboto,sans-serif}
+  #game{position:fixed;inset:0;width:100%;height:100%;display:block}
+
+  .hint{position:fixed;left:16px;bottom:14px;font-size:12px;color:#6f7c98;pointer-events:none}
+  .hint b{color:#9fb0d0}
+  #levelName{position:fixed;left:16px;top:14px;font-size:13px;letter-spacing:.08em;text-transform:uppercase;color:#8fa2c4}
+  body.playing .hint,body.playing #levelName{display:block}
+  body:not(.playing) .hint,body:not(.playing) #levelName{display:none}
+
+  #ui{position:fixed;inset:0;display:none;place-items:center;background:rgba(4,6,13,.8);backdrop-filter:blur(3px);z-index:5;
+    overflow:auto;padding:20px}
+  .card{width:min(520px,100%);padding:24px 26px;border-radius:16px;text-align:center;display:none;
+    background:linear-gradient(180deg,rgba(22,28,46,.97),rgba(14,18,32,.97));
+    border:1px solid rgba(120,140,200,.22);box-shadow:0 20px 60px rgba(0,0,0,.55)}
+  .card.on{display:block}
+  .card.wide{width:min(720px,100%)}
+  .card h1{margin:0 0 6px;font-size:26px;letter-spacing:.02em}
+  .card h2{margin:0 0 8px;font-size:20px}
+  .card p{margin:0 0 18px;color:#93a2c0;font-size:13.5px}
+  .card p.sub{margin:-4px 0 14px;font-size:12.5px;color:#7f8cab}
+
+  .cards{display:grid;gap:10px;text-align:left}
+  .cards.t{grid-template-columns:repeat(3,1fr)}
+  #debugBtn.on{border-color:#4f8fe0;color:#cfe0ff}
+  .cards.l{grid-template-columns:repeat(5,1fr);gap:8px}
+  .lvl-head{display:flex;align-items:center;gap:14px;justify-content:center;margin-bottom:12px}
+  .lvl-head .ph{display:flex;align-items:center;justify-content:center;width:100px;height:96px;flex:0 0 100px}
+  .lvl-head .ph canvas{display:block}
+  .lvl-head .sub{margin:0;text-align:left}
+  .cards.u{grid-template-columns:repeat(3,1fr)}
+  .pick{padding:12px;border-radius:11px;cursor:pointer;border:1px solid rgba(120,140,200,.22);
+    background:rgba(20,26,44,.6);transition:.12s}
+  .pick:hover{border-color:rgba(120,180,255,.5);background:rgba(30,40,66,.75)}
+  .pick.sel{border-color:#4f8fe0;background:rgba(46,86,150,.35);box-shadow:0 0 0 1px rgba(90,160,255,.4) inset}
+  .pick.locked{opacity:.42;cursor:not-allowed}
+  .pick .t{font-size:13px;font-weight:600;margin-bottom:6px}
+  .cards.l .pick{padding:9px 10px}
+  .cards.l .pick .t{font-size:12px;margin-bottom:4px}
+  .cards.l .pick .n{font-size:10.5px}
+  .cards.l .pick .st{font-size:9.5px;margin-top:4px;color:#7c8fae}
+  .pick .n{font-size:11px;color:#7f8cab;line-height:1.5}
+  .pick .st{font-size:10.5px;color:#8fa2c4;margin-top:7px;line-height:1.55}
+  .pick .dots{letter-spacing:2px;color:#4f8fe0;font-size:12px;margin-top:6px}
+  .pick .prev{display:block;margin:0 auto 6px;width:104px;height:104px}
+  .pick .prev.dim{filter:grayscale(1) brightness(.55)}
+  .pick .prev svg{display:block;width:100%;height:100%}
+  .pick .up{color:#5f9fe8;font-weight:600}
+  .cards.u .pick{text-align:center;padding:10px 8px}
+
+  .help{text-align:left;max-height:62vh;overflow:auto;padding-right:8px;
+    display:grid;grid-template-columns:1fr 1fr;gap:9px 14px;align-content:start}
+  .help::-webkit-scrollbar{width:8px}
+  .help::-webkit-scrollbar-thumb{background:rgba(120,140,200,.28);border-radius:4px}
+  .help::-webkit-scrollbar-track{background:transparent}
+  .help .row-p{display:grid;grid-template-columns:56px 1fr;gap:10px;align-items:start;
+    padding:9px 11px;border-radius:10px;background:rgba(18,24,40,.55);border:1px solid rgba(120,140,200,.14)}
+  .help .ph{width:56px;height:56px}
+  .help .ph svg{display:block;width:100%;height:100%}
+  .help .ph.dim{filter:grayscale(1) brightness(.5)}
+  .help .proj{display:inline-flex;align-items:center;justify-content:center;vertical-align:middle;
+    margin-right:7px;width:42px;height:30px}
+  .help .proj canvas{display:block}
+  .help .nm{font-size:13px;font-weight:600;color:#dfe8fb}
+  .help .nm i{font-style:normal;font-weight:400;color:#7f8cab;font-size:11.5px}
+  .help .ln{font-size:11.5px;color:#93a2c0;margin-top:4px;line-height:1.5}
+  .help .ln b{color:#aebdd8;font-weight:500}
+  .help .lock{color:#c08a4a;font-size:11px;margin-top:3px}
+  .help .num{font-variant-numeric:tabular-nums;color:#b9c7e2}
+  .row{display:flex;gap:10px;justify-content:center;margin-top:18px;flex-wrap:wrap}
+  .row button{white-space:nowrap}
+  .set{display:flex;align-items:center;justify-content:space-between;gap:16px;text-align:left;
+    padding:10px 12px;border:1px solid rgba(120,150,200,.16);border-radius:10px;margin-top:10px}
+  .set .nm{font-weight:600;font-size:14px}
+  .set .ln{font-size:12px;opacity:.65;margin-top:2px;max-width:420px}
+  .set button{flex:0 0 auto;min-width:92px}
+  button.act{padding:10px 22px;border-radius:10px;border:1px solid rgba(90,160,255,.5);
+    background:linear-gradient(180deg,#3b7fd6,#2b62ad);color:#fff;font:inherit;font-size:13.5px;cursor:pointer}
+  button.act:hover{filter:brightness(1.12)}
+  button.ghost{background:rgba(30,38,58,.7);border-color:rgba(120,140,200,.25);color:#b9c7e2}
+</style>
+</head>
+<body>
+<canvas id="game"></canvas>
+<div id="levelName">Уровень 1</div>
+<div class="hint"><b>WASD</b> / стрелки — двигаться · <b>пробел</b> — огонь · <b>Esc</b> — меню</div>
+
+<div id="ui">
+  <section class="card" data-s="menu">
+    <h1>Planet War</h1>
+    <p>Ты — планета. Уничтожь вражеские, пока они не уничтожили тебя.</p>
+    <div class="row">
+      <button class="act" id="menuStart">Начать</button>
+      <button class="act ghost" id="menuNew" hidden>Новая игра</button>
+      <button class="act ghost" data-go="help">Справка</button>
+      <button class="act ghost" data-go="settings">Настройки</button>
+      <button class="act ghost" id="quit" title="Пока ничего не делает">Выход</button>
+    </div>
+  </section>
+
+  <section class="card wide" data-s="setup">
+    <h2>Твоя планета</h2>
+    <p class="sub">Тип задаёт базовые характеристики. Улучшения добавляются после побед.</p>
+    <div class="cards t" id="typeCards"></div>
+    <div class="row">
+      <button class="act ghost" data-go="menu">Назад</button>
+      <button class="act" data-go="levels">Дальше</button>
+    </div>
+  </section>
+
+  <section class="card wide" data-s="levels">
+    <h2>Уровни</h2>
+    <div class="lvl-head">
+      <div class="ph" id="lvlPlanet"></div>
+      <p class="sub" id="levelSub"></p>
+    </div>
+    <div class="cards l" id="levelCards"></div>
+    <div class="row">
+      <button class="act ghost" data-go="menu">В меню</button>
+    </div>
+  </section>
+
+  <section class="card wide" data-s="upgrade">
+    <h2>Улучшение</h2>
+    <p class="sub">Выбери, что усилить. Каждое можно прокачать трижды.</p>
+    <div class="cards u" id="upCards"></div>
+    <div class="row"><button class="act ghost" id="skipUp" data-go="levels" hidden>К уровням</button></div>
+  </section>
+
+  <section class="card wide" data-s="help">
+    <h2>Справка</h2>
+    <p class="sub">У каждой планеты свой снаряд и свой характер.</p>
+    <div class="help" id="helpBody"></div>
+    <div class="row">
+      <button class="act ghost" data-go="menu">В меню</button>
+    </div>
+  </section>
+
+  <section class="card" data-s="settings">
+    <h2>Настройки</h2>
+    <p class="sub">Только для разработки и для того, чтобы начать с чистого листа.</p>
+    <div class="set">
+      <div class="info">
+        <div class="nm">DEBUG</div>
+        <div class="ln">в справке и при выборе планеты показывать числа вместо слов</div>
+      </div>
+      <button class="act ghost" id="debugBtn">выкл</button>
+    </div>
+    <div class="set">
+      <div class="info">
+        <div class="nm">Автовыстрел</div>
+        <div class="ln">стрелять самому, когда враг в пределах дальности — пробел не нужен</div>
+      </div>
+      <button class="act ghost" id="autoBtn">выкл</button>
+    </div>
+    <div class="set">
+      <div class="info">
+        <div class="nm">Сбросить прогресс</div>
+        <div class="ln">закрыть ледяную, лавовую и пупырчатую заново: пройдено уровней станет 0</div>
+      </div>
+      <button class="act ghost" id="resetBtn">Сбросить</button>
+    </div>
+    <div class="row">
+      <button class="act ghost" data-go="menu">В меню</button>
+    </div>
+  </section>
+
+  <section class="card" data-s="result">
+    <h2 id="resTitle"></h2>
+    <p id="resText"></p>
+    <div class="row">
+      <button class="act" id="resBtn"></button>
+      <button class="act ghost" id="resBtn2" hidden></button>
+      <button class="act ghost" id="resMenu" data-go="menu">В меню</button>
+    </div>
+  </section>
+</div>
+
+<script src="vendor/planet.js"></script>
+<script src="config.js"></script>
+<script src="sim.js"></script>
+<script src="render.js"></script>
+<script src="main.js"></script>
+</body>
+</html>
