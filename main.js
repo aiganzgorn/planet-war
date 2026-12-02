@@ -32,7 +32,7 @@
     try { localStorage.setItem(AUTO_KEY, on ? '1' : '0'); } catch (e) { /* a setting nobody keeps */ }
   };
 
-  const state = { type: 'water', up: { atmos: 0, rings: 0, size: 0, moon: 0, caps: 0, clouds: 0 }, unlocked: 1, best: readBest() };
+  const state = { type: 'water', up: { atmos: 0, rings: 0, size: 0, moon: 0, caps: 0, clouds: 0 }, unlocked: 1, best: readBest(), records: {} };
   let debug = false;
   let autofire = readAuto();
   /* once the first fight starts, the planet is locked until the run ends */
@@ -41,6 +41,7 @@
 
   function freshRun() {
     state.up = { atmos: 0, rings: 0, size: 0, moon: 0, caps: 0, clouds: 0 };
+    state.records = {};          /* best result per level, this run only */
     state.unlocked = 1;
     runActive = false;
     runDone = false;
@@ -48,6 +49,7 @@
   }
 
   let world = null, levelIndex = 0, sprites = new Map(), lastT = 0, resultShown = false;
+  let levelTime = 0;            /* seconds of actual play in this battle, pauses excluded */
   let screen = 'menu';
   let resultAction = () => {};
 
@@ -135,10 +137,13 @@
     CFG.levels.forEach((lv, i) => {
       const open = i + 1 <= state.unlocked;
       const el = document.createElement('div');
-      el.className = 'pick' + (open ? '' : ' locked');
+      const rec = state.records[i];
+      const rank = rankOf(rec);
+      el.className = 'pick' + (open ? '' : ' locked') + (rank ? ' frame-' + rank : '');
       el.innerHTML = `<div class="t">${lv.name}${open ? '' : ' 🔒'}</div>
         <div class="n">${open ? `${lv.enemies.length} ${lv.enemies.length === 1 ? 'враг' : lv.enemies.length < 5 ? 'врага' : 'врагов'}<br>${lv.asteroids} астероидов` : 'закрыт'}</div>
-        ${open ? `<div class="st">${enemyUpgradeNote(lv)}</div>` : ''}`;
+        ${open ? `<div class="st">${enemyUpgradeNote(lv)}</div>` : ''}
+        ${rec ? `<div class="st rec">пройден · ${pct(rec.hp)} · ${clock(rec.time)}</div>` : ''}`;
       if (open) el.onclick = () => startLevel(i);
       box.appendChild(el);
     });
@@ -297,6 +302,7 @@
     }
     resultShown = false;
     deathT = 0;
+    levelTime = 0;
     fx.length = 0;
     $('levelName').textContent = level.name;
     R.resize();
@@ -305,12 +311,29 @@
     lastT = performance.now();
   }
 
+  /* a clearer level is marked by how much health was left: gold = untouched, silver = half, bronze = barely made it */
+  function rankOf(rec) {
+    if (!rec) return '';
+    if (rec.hp >= 0.999) return 'gold';
+    return rec.hp >= 0.5 ? 'silver' : 'bronze';
+  }
+  const clock = sec => `${Math.floor(sec / 60)}:${String(Math.floor(sec % 60)).padStart(2, '0')}`;
+  const pct = frac => `${Math.round(frac * 100)}%`;
+
   function endLevel(win) {
     resultShown = true;
+    /* a replay of a cleared level gives no upgrade, only a chance at a better frame */
+    let firstClear = false, better = false, run = null;
     if (win) {
       state.unlocked = Math.max(state.unlocked, Math.min(levelIndex + 2, CFG.levels.length));
       state.best = Math.max(state.best, levelIndex + 1);
       writeBest(state.best);
+      const hp = world.player.hp / Math.max(1, world.player.cfg.hp);
+      run = { hp, time: levelTime };
+      const prev = state.records[levelIndex];
+      firstClear = !prev;
+      better = !prev || hp > prev.hp + 1e-9 || (Math.abs(hp - prev.hp) < 1e-9 && levelTime < prev.time);
+      if (better) state.records[levelIndex] = { hp, time: levelTime };
     }
     const last = levelIndex === CFG.levels.length - 1;
     const btn = $('resBtn');
@@ -327,10 +350,21 @@
       resultAction = () => show('menu');
       $('resMenu').hidden = true;
     } else if (win) {
-      $('resTitle').textContent = 'Планета врага уничтожена';
-      $('resText').textContent = `Осталось здоровья: ${Math.round(world.player.hp)} из ${world.player.cfg.hp}`;
-      btn.textContent = 'Улучшение';
-      resultAction = () => show('upgrade');
+      const rec = state.records[levelIndex];
+      const line = `${pct(rec.hp)} здоровья · ${clock(rec.time)}`;
+      if (!firstClear) {
+        const mine = `${pct(run.hp)} здоровья · ${clock(run.time)}`;
+        $('resTitle').textContent = 'Уровень пройден заново';
+        $('resText').textContent = (better ? `Новая лучшая рамка: ${line}. ` : `Сейчас: ${mine}. Лучшее: ${pct(rec.hp)} · ${clock(rec.time)}. `)
+          + 'За повторное прохождение улучшение не даётся.';
+        btn.textContent = 'К уровням';
+        resultAction = () => show('levels');
+      } else {
+        $('resTitle').textContent = 'Планета врага уничтожена';
+        $('resText').textContent = `${line} · рамка ${rankOf(rec) === 'gold' ? 'золотая' : rankOf(rec) === 'silver' ? 'серебряная' : 'бронзовая'}`;
+        btn.textContent = 'Улучшение';
+        resultAction = () => show('upgrade');
+      }
     } else {
       /* defeat ends the run: a new planet, from the first level */
       $('resTitle').textContent = 'Игра окончена';
@@ -342,7 +376,7 @@
       btn2.onclick = () => { freshRun(); show('menu'); };
     }
     const canUpgrade = Object.entries(state.up).some(([k, v]) => (v | 0) < CFG.maxUpgrade);
-    if (win && !last && !canUpgrade) { btn.textContent = 'К уровням'; resultAction = () => show('levels'); }
+    if (win && !last && firstClear && !canUpgrade) { btn.textContent = 'К уровням'; resultAction = () => show('levels'); }
     show('result');
   }
 
@@ -441,7 +475,7 @@
   function tick(dt) {
     if (!world) return;
     const playing = screen === null && world.status === 'play';
-    if (playing) { readInput(); Sim.step(world, dt, input); }
+    if (playing) { readInput(); Sim.step(world, dt, input); levelTime += dt; }
     watchDeaths();
     /* micro explosions from shots live in the simulation, the renderer just draws them */
     if (world.bursts.length) {
