@@ -1390,13 +1390,16 @@ if (typeof module !== 'undefined') module.exports = CFG;
 
   function createRenderer(canvas) {
     const ctx = canvas.getContext('2d');
-    let vw = 0, vh = 0, dpr = 1;
+    let vw = 0, vh = 0, dpr = 1, zoom = 1;
     const sky = stars(7, 420, 4000, 4000);
     const cam = { x: 0, y: 0 };
 
     function resize() {
       dpr = Math.min(2, window.devicePixelRatio || 1);
       vw = canvas.clientWidth; vh = canvas.clientHeight;
+      /* a phone screen is small, so the world is drawn smaller there: otherwise the planets
+         are huge and there is no room to see the enemy or the shots coming */
+      zoom = Math.max(0.42, Math.min(1, Math.min(vw / 1150, vh / 800)));
       canvas.width = Math.round(vw * dpr);
       canvas.height = Math.round(vh * dpr);
       ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
@@ -1410,8 +1413,10 @@ if (typeof module !== 'undefined') module.exports = CFG;
 
     function snap(target) { cam.x = target.x; cam.y = target.y; }
 
-    function sx(x) { return x - cam.x + vw / 2; }
-    function sy(y) { return y - cam.y + vh / 2; }
+    /* world units are zoomed: sx/sy give coordinates in the scaled drawing space */
+    function sx(x) { return x - cam.x + vw / (2 * zoom); }
+    function sy(y) { return y - cam.y + vh / (2 * zoom); }
+    const viewW = () => vw / zoom, viewH = () => vh / zoom;
 
     function drawSky(world) {
       ctx.fillStyle = '#05070f';
@@ -1437,17 +1442,17 @@ if (typeof module !== 'undefined') module.exports = CFG;
       const x0 = sx(0), y0 = sy(0);
       const w = world.cfg.world.w, h = world.cfg.world.h;
       ctx.strokeStyle = 'rgba(110,170,255,.10)';
-      ctx.lineWidth = 10;
+      ctx.lineWidth = 10 / zoom;
       ctx.strokeRect(x0, y0, w, h);
       ctx.strokeStyle = 'rgba(130,190,255,.42)';
-      ctx.lineWidth = 1.5;
+      ctx.lineWidth = 1.5 / zoom;
       ctx.strokeRect(x0, y0, w, h);
     }
 
     function drawAsteroids(list) {
       for (const a of list) {
         const x = sx(a.x), y = sy(a.y);
-        if (x < -80 || y < -80 || x > vw + 80 || y > vh + 80) continue;
+        if (x < -80 || y < -80 || x > viewW() + 80 || y > viewH() + 80) continue;
         ctx.fillStyle = '#4a4f5c';
         ctx.beginPath();
         ctx.arc(x, y, a.r, 0, Math.PI * 2);
@@ -1474,7 +1479,7 @@ if (typeof module !== 'undefined') module.exports = CFG;
     function drawShots(list, owner) {
       for (const s of list) {
         const x = sx(s.x), y = sy(s.y);
-        if (x < -30 || y < -30 || x > vw + 30 || y > vh + 30) continue;
+        if (x < -30 || y < -30 || x > viewW() + 30 || y > viewH() + 30) continue;
         drawShot(ctx, s, x, y, s.owner === owner);
       }
     }
@@ -1584,7 +1589,9 @@ if (typeof module !== 'undefined') module.exports = CFG;
     }
 
     function draw(world, sprites, fx) {
+      ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
       drawSky(world);
+      ctx.setTransform(dpr * zoom, 0, 0, dpr * zoom, 0, 0);
       drawBorder(world);
       drawAsteroids(world.asteroids);
       drawRanges(world);
@@ -1592,10 +1599,11 @@ if (typeof module !== 'undefined') module.exports = CFG;
       for (const e of world.enemies) if (e.alive) drawPlanet(e, sprites.get(e), '#b874d8', false);
       if (world.player.alive) drawPlanet(world.player, sprites.get(world.player), '#5aa0e0', true);
       if (fx) drawFx(fx);
+      ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
       drawMarkers(world.enemies);
     }
 
-    return { resize, follow, snap, draw, cam, get vw() { return vw; }, get vh() { return vh; } };
+    return { resize, follow, snap, draw, cam, get vw() { return vw; }, get vh() { return vh; }, get zoom() { return zoom; } };
   }
 
   /* a small canvas with one projectile, drawn by the same code as in battle */
