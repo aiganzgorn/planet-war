@@ -11,13 +11,33 @@
   #game{position:fixed;inset:0;width:100%;height:100%;display:block}
 
   .hint{position:fixed;left:16px;bottom:14px;font-size:12px;color:#6f7c98;pointer-events:none}
+  .hint .touch{display:none}
+  body.touch .hint .desk{display:none}
+  body.touch .hint .touch{display:inline}
+
+  /* touch controls: a floating stick under the finger and a fire button */
+  #game{touch-action:none}
+  #stick{position:fixed;width:120px;height:120px;margin:-60px 0 0 -60px;border-radius:50%;
+    border:1px solid rgba(140,175,240,.35);background:radial-gradient(circle,rgba(60,90,150,.18),rgba(20,30,55,.1));
+    display:none;pointer-events:none;z-index:3}
+  #stick i{position:absolute;left:50%;top:50%;width:46px;height:46px;margin:-23px 0 0 -23px;border-radius:50%;
+    background:rgba(120,170,255,.35);border:1px solid rgba(170,205,255,.55)}
+  #stick.on{display:block}
+  #fire{position:fixed;right:20px;bottom:24px;width:76px;height:76px;border-radius:50%;display:none;
+    font-size:24px;color:#cfe0ff;background:rgba(40,70,130,.55);border:1px solid rgba(140,180,255,.5);
+    z-index:4;touch-action:none}
+  #fire.on{display:block}
+  #fire:active{background:rgba(70,120,210,.75)}
   .hint b{color:#9fb0d0}
   #levelName{position:fixed;left:16px;top:14px;font-size:13px;letter-spacing:.08em;text-transform:uppercase;color:#8fa2c4}
   body.playing .hint,body.playing #levelName{display:block}
   body:not(.playing) .hint,body:not(.playing) #levelName{display:none}
 
-  #ui{position:fixed;inset:0;display:none;place-items:center;background:rgba(4,6,13,.8);backdrop-filter:blur(3px);z-index:5;
-    overflow:auto;padding:20px}
+  /* the single grid track must be 1fr: auto sizing lets wide cards blow past the viewport
+     on a phone, and everything to the right gets clipped */
+  #ui{position:fixed;inset:0;display:none;grid-template-columns:1fr;place-items:center;
+    background:rgba(4,6,13,.8);backdrop-filter:blur(3px);z-index:5;overflow:auto;padding:20px}
+  #ui > .card{min-width:0}
   .card{width:min(520px,100%);padding:24px 26px;border-radius:16px;text-align:center;display:none;
     background:linear-gradient(180deg,rgba(22,28,46,.97),rgba(14,18,32,.97));
     border:1px solid rgba(120,140,200,.22);box-shadow:0 20px 60px rgba(0,0,0,.55)}
@@ -37,7 +57,19 @@
   .lvl-head .ph canvas{display:block}
   .lvl-head .sub{margin:0;text-align:left}
   .cards.u{grid-template-columns:repeat(3,1fr)}
-  .pick{padding:12px;border-radius:11px;cursor:pointer;border:1px solid rgba(120,140,200,.22);
+  @media (max-width:760px){
+    .card{width:100%;padding:18px 16px;border-radius:14px}
+    .card h1{font-size:22px} .card h2{font-size:18px}
+    #ui{padding:10px;align-items:start}
+    .cards.t,.cards.u{grid-template-columns:1fr 1fr}
+    .cards.l{grid-template-columns:repeat(2,1fr)}
+    .lvl-head{flex-direction:column;gap:8px}
+    .lvl-head .sub{text-align:center}
+    .help{grid-template-columns:1fr;max-height:68vh}
+    .row{flex-wrap:wrap}
+    .hint{font-size:11px;left:12px;bottom:10px;max-width:55vw}
+  }
+  .pick{min-width:0;overflow-wrap:anywhere;padding:12px;border-radius:11px;cursor:pointer;border:1px solid rgba(120,140,200,.22);
     background:rgba(20,26,44,.6);transition:.12s}
   .pick:hover{border-color:rgba(120,180,255,.5);background:rgba(30,40,66,.75)}
   .pick.sel{border-color:#4f8fe0;background:rgba(46,86,150,.35);box-shadow:0 0 0 1px rgba(90,160,255,.4) inset}
@@ -96,7 +128,13 @@
 <body>
 <canvas id="game"></canvas>
 <div id="levelName">Уровень 1</div>
-<div class="hint"><b>WASD</b> / стрелки — двигаться · <b>пробел</b> — огонь · <b>Esc</b> — меню</div>
+<div class="hint">
+  <span class="desk"><b>WASD</b> / стрелки — двигаться · <b>пробел</b> — огонь · <b>Esc</b> — меню</span>
+  <span class="touch">тяни пальцем — двигаться · огонь сам</span>
+</div>
+
+<div id="stick"><i></i></div>
+<button id="fire" aria-label="огонь">✦</button>
 
 <div id="ui">
   <section class="card" data-s="menu">
@@ -1604,8 +1642,13 @@ if (typeof module !== 'undefined') module.exports = CFG;
     try { localStorage.setItem(BEST_KEY, String(n)); } catch (e) { /* no storage, no unlocks */ }
   };
   const AUTO_KEY = 'planet-war.autofire';
+  const isTouch = ('ontouchstart' in window) || (navigator.maxTouchPoints | 0) > 0;
   const readAuto = () => {
-    try { return localStorage.getItem(AUTO_KEY) === '1'; } catch (e) { return false; }
+    try {
+      const v = localStorage.getItem(AUTO_KEY);
+      if (v === null) return isTouch;      /* on a phone the finger drives, so shoot by default */
+      return v === '1';
+    } catch (e) { return isTouch; }
   };
   const writeAuto = on => {
     try { localStorage.setItem(AUTO_KEY, on ? '1' : '0'); } catch (e) { /* a setting nobody keeps */ }
@@ -2010,9 +2053,58 @@ if (typeof module !== 'undefined') module.exports = CFG;
   $('menuNew').addEventListener('click', () => { freshRun(); show('setup'); });
 
   /* ---------- input ---------- */
+  /* a floating stick: the ring appears where the finger lands, the knob follows it */
+  const stickEl = $('stick');
+  const knobEl = stickEl.firstElementChild;
+  const stick = { id: null, ox: 0, oy: 0, x: 0, y: 0 };   /* x/y are already normalised to -1..1 */
+  const STICK_R = 52;
+  const clamp1 = v => Math.max(-1, Math.min(1, v));
+
+  function stickMove(cx, cy) {
+    let dx = (cx - stick.ox) * 1.0, dy = (cy - stick.oy);
+    const len = Math.hypot(dx, dy);
+    if (len > STICK_R) { dx = dx / len * STICK_R; dy = dy / len * STICK_R; }
+    stick.x = clamp1(dx / STICK_R); stick.y = clamp1(dy / STICK_R);
+    knobEl.style.transform = `translate(${dx}px,${dy}px)`;
+  }
+  function stickEnd() {
+    stick.id = null; stick.x = stick.y = 0;
+    stickEl.classList.remove('on');
+    knobEl.style.transform = '';
+  }
+
+  const canvasEl = $('game');
+  canvasEl.addEventListener('pointerdown', e => {
+    if (screen !== null || stick.id !== null) return;
+    stick.id = e.pointerId;
+    stick.ox = e.clientX; stick.oy = e.clientY;
+    stickEl.style.left = e.clientX + 'px';
+    stickEl.style.top = e.clientY + 'px';
+    stickEl.classList.add('on');
+    knobEl.style.transform = '';
+    stick.x = stick.y = 0;
+    try { canvasEl.setPointerCapture?.(e.pointerId); } catch (_) { /* a synthetic pointer cannot be captured */ }
+    e.preventDefault();
+  });
+  canvasEl.addEventListener('pointermove', e => {
+    if (e.pointerId !== stick.id) return;
+    stickMove(e.clientX, e.clientY);
+    e.preventDefault();
+  });
+  for (const ev of ['pointerup', 'pointercancel', 'pointerleave']) {
+    canvasEl.addEventListener(ev, e => { if (e.pointerId === stick.id) stickEnd(); });
+  }
+  addEventListener('blur', stickEnd);
+
+  /* the fire button lives on the phone only; holding it is the same as holding space */
+  const fireEl = $('fire');
+  for (const ev of ['pointerdown']) fireEl.addEventListener(ev, e => { keys.add('fire'); e.preventDefault(); });
+  for (const ev of ['pointerup', 'pointercancel', 'pointerleave']) fireEl.addEventListener(ev, () => keys.delete('fire'));
+
   function readInput() {
-    input.x = (keys.has('right') ? 1 : 0) - (keys.has('left') ? 1 : 0);
-    input.y = (keys.has('down') ? 1 : 0) - (keys.has('up') ? 1 : 0);
+    const pad = stick.id !== null;
+    input.x = pad ? stick.x : (keys.has('right') ? 1 : 0) - (keys.has('left') ? 1 : 0);
+    input.y = pad ? stick.y : (keys.has('down') ? 1 : 0) - (keys.has('up') ? 1 : 0);
     input.fire = keys.has('fire') || autofire;   /* autofire never overrides the manual button */
   }
 
@@ -2091,6 +2183,10 @@ if (typeof module !== 'undefined') module.exports = CFG;
     },
   };
 
+  if (isTouch) {
+    document.body.classList.add('touch');
+    $('fire').classList.add('on');
+  }
   R.resize();
   show('menu');
   requestAnimationFrame(frame);

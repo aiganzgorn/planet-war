@@ -25,8 +25,13 @@
     try { localStorage.setItem(BEST_KEY, String(n)); } catch (e) { /* no storage, no unlocks */ }
   };
   const AUTO_KEY = 'planet-war.autofire';
+  const isTouch = ('ontouchstart' in window) || (navigator.maxTouchPoints | 0) > 0;
   const readAuto = () => {
-    try { return localStorage.getItem(AUTO_KEY) === '1'; } catch (e) { return false; }
+    try {
+      const v = localStorage.getItem(AUTO_KEY);
+      if (v === null) return isTouch;      /* on a phone the finger drives, so shoot by default */
+      return v === '1';
+    } catch (e) { return isTouch; }
   };
   const writeAuto = on => {
     try { localStorage.setItem(AUTO_KEY, on ? '1' : '0'); } catch (e) { /* a setting nobody keeps */ }
@@ -431,9 +436,58 @@
   $('menuNew').addEventListener('click', () => { freshRun(); show('setup'); });
 
   /* ---------- input ---------- */
+  /* a floating stick: the ring appears where the finger lands, the knob follows it */
+  const stickEl = $('stick');
+  const knobEl = stickEl.firstElementChild;
+  const stick = { id: null, ox: 0, oy: 0, x: 0, y: 0 };   /* x/y are already normalised to -1..1 */
+  const STICK_R = 52;
+  const clamp1 = v => Math.max(-1, Math.min(1, v));
+
+  function stickMove(cx, cy) {
+    let dx = (cx - stick.ox) * 1.0, dy = (cy - stick.oy);
+    const len = Math.hypot(dx, dy);
+    if (len > STICK_R) { dx = dx / len * STICK_R; dy = dy / len * STICK_R; }
+    stick.x = clamp1(dx / STICK_R); stick.y = clamp1(dy / STICK_R);
+    knobEl.style.transform = `translate(${dx}px,${dy}px)`;
+  }
+  function stickEnd() {
+    stick.id = null; stick.x = stick.y = 0;
+    stickEl.classList.remove('on');
+    knobEl.style.transform = '';
+  }
+
+  const canvasEl = $('game');
+  canvasEl.addEventListener('pointerdown', e => {
+    if (screen !== null || stick.id !== null) return;
+    stick.id = e.pointerId;
+    stick.ox = e.clientX; stick.oy = e.clientY;
+    stickEl.style.left = e.clientX + 'px';
+    stickEl.style.top = e.clientY + 'px';
+    stickEl.classList.add('on');
+    knobEl.style.transform = '';
+    stick.x = stick.y = 0;
+    try { canvasEl.setPointerCapture?.(e.pointerId); } catch (_) { /* a synthetic pointer cannot be captured */ }
+    e.preventDefault();
+  });
+  canvasEl.addEventListener('pointermove', e => {
+    if (e.pointerId !== stick.id) return;
+    stickMove(e.clientX, e.clientY);
+    e.preventDefault();
+  });
+  for (const ev of ['pointerup', 'pointercancel', 'pointerleave']) {
+    canvasEl.addEventListener(ev, e => { if (e.pointerId === stick.id) stickEnd(); });
+  }
+  addEventListener('blur', stickEnd);
+
+  /* the fire button lives on the phone only; holding it is the same as holding space */
+  const fireEl = $('fire');
+  for (const ev of ['pointerdown']) fireEl.addEventListener(ev, e => { keys.add('fire'); e.preventDefault(); });
+  for (const ev of ['pointerup', 'pointercancel', 'pointerleave']) fireEl.addEventListener(ev, () => keys.delete('fire'));
+
   function readInput() {
-    input.x = (keys.has('right') ? 1 : 0) - (keys.has('left') ? 1 : 0);
-    input.y = (keys.has('down') ? 1 : 0) - (keys.has('up') ? 1 : 0);
+    const pad = stick.id !== null;
+    input.x = pad ? stick.x : (keys.has('right') ? 1 : 0) - (keys.has('left') ? 1 : 0);
+    input.y = pad ? stick.y : (keys.has('down') ? 1 : 0) - (keys.has('up') ? 1 : 0);
     input.fire = keys.has('fire') || autofire;   /* autofire never overrides the manual button */
   }
 
@@ -512,6 +566,10 @@
     },
   };
 
+  if (isTouch) {
+    document.body.classList.add('touch');
+    $('fire').classList.add('on');
+  }
   R.resize();
   show('menu');
   requestAnimationFrame(frame);
