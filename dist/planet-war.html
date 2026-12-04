@@ -1425,13 +1425,14 @@ if (typeof module !== 'undefined') module.exports = CFG;
       ctx.fillStyle = '#05070f';
       ctx.fillRect(0, 0, vw, vh);
       for (const s of sky) {
-        /* parallax: far stars barely move */
-        let x = (s.x - cam.x * s.d) % 4000;
-        let y = (s.y - cam.y * s.d) % 4000;
+        /* parallax: far stars barely move. The camera offset is scaled by zoom too, otherwise
+           on a phone (where the world is drawn small) stars rush past the planets */
+        let x = (s.x - cam.x * s.d * zoom) % 4000;
+        let y = (s.y - cam.y * s.d * zoom) % 4000;
         if (x < 0) x += 4000;
         if (y < 0) y += 4000;
         if (x > vw + 4 || y > vh + 4) continue;
-        ctx.globalAlpha = s.a * (0.75 + 0.25 * Math.sin(world.t * 2 + s.x));
+        ctx.globalAlpha = s.a * (0.86 + 0.14 * Math.sin(world.t * 0.9 * s.d + s.x));
         ctx.fillStyle = '#cfe2ff';
         ctx.beginPath();
         ctx.arc(x, y, s.r, 0, Math.PI * 2);
