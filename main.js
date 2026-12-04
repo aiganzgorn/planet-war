@@ -47,6 +47,7 @@
   function freshRun() {
     state.up = { atmos: 0, rings: 0, size: 0, moon: 0, caps: 0, clouds: 0 };
     state.records = {};          /* best result per level, this run only */
+    pendingUpgrade = false;
     state.unlocked = 1;
     runActive = false;
     runDone = false;
@@ -55,6 +56,8 @@
 
   let world = null, levelIndex = 0, sprites = new Map(), lastT = 0, resultShown = false;
   let levelTime = 0;            /* seconds of actual play in this battle, pauses excluded */
+  /* a victory the player has not spent on an upgrade yet: leaving to the menu must not skip it */
+  let pendingUpgrade = false;
   let screen = 'menu';
   let resultAction = () => {};
 
@@ -181,6 +184,7 @@
         <div class="dots">${'●'.repeat(lvl)}${'○'.repeat(CFG.maxUpgrade - lvl)}</div>`;
       el.onclick = () => {
         state.up[key] = lvl + 1;
+        pendingUpgrade = false;
         renderLevels();
         show('levels');
       };
@@ -368,7 +372,8 @@
         $('resTitle').textContent = 'Планета врага уничтожена';
         $('resText').textContent = `${line} · рамка ${rankOf(rec) === 'gold' ? 'золотая' : rankOf(rec) === 'silver' ? 'серебряная' : 'бронзовая'}`;
         btn.textContent = 'Улучшение';
-        resultAction = () => show('upgrade');
+        pendingUpgrade = true;
+        resultAction = () => show('upgrade');   /* the flag clears only when an upgrade is picked */
       }
     } else {
       /* defeat ends the run: a new planet, from the first level */
@@ -381,7 +386,11 @@
       btn2.onclick = () => { freshRun(); show('menu'); };
     }
     const canUpgrade = Object.entries(state.up).some(([k, v]) => (v | 0) < CFG.maxUpgrade);
-    if (win && !last && firstClear && !canUpgrade) { btn.textContent = 'К уровням'; resultAction = () => show('levels'); }
+    if (win && !last && firstClear && !canUpgrade) {
+      btn.textContent = 'К уровням';
+      pendingUpgrade = false;
+      resultAction = () => show('levels');
+    }
     show('result');
   }
 
@@ -430,7 +439,7 @@
   }
 
   $('menuStart').addEventListener('click', () => {
-    if (runActive && !runDone) show('levels');
+    if (runActive && !runDone) show(pendingUpgrade ? 'upgrade' : 'levels');
     else { freshRun(); show('setup'); }
   });
   $('menuNew').addEventListener('click', () => { freshRun(); show('setup'); });
