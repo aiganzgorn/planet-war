@@ -1124,7 +1124,9 @@ if (typeof module !== 'undefined') module.exports = CFG;
           e.jinkSide = w.rng() < 0.5 ? 1 : -1;
         }
         /* dodge, but keep the fighting distance: too close and it backs off a little */
-        const nx = (player.x - e.x) / d, ny = (player.y - e.y) / d;
+        /* d can be 0 if the bodies ever sit exactly on top of each other: never divide by it */
+        const inv = d > 0 ? 1 / d : 0;
+        const nx = (player.x - e.x) * inv, ny = (player.y - e.y) * inv;
         const back = d < want * 0.8 ? -0.9 : 0;
         ax = Math.cos(e.jink) * e.jinkSide + nx * back;
         ay = Math.sin(e.jink) * e.jinkSide + ny * back;
@@ -1391,6 +1393,7 @@ if (typeof module !== 'undefined') module.exports = CFG;
   function createRenderer(canvas) {
     const ctx = canvas.getContext('2d');
     let vw = 0, vh = 0, dpr = 1, zoom = 1;
+    let lastMarkers = 0;          /* how many off-screen arrows the last frame drew (debug) */
     const sky = stars(7, 420, 4000, 4000);
     const cam = { x: 0, y: 0 };
 
@@ -1522,12 +1525,17 @@ if (typeof module !== 'undefined') module.exports = CFG;
     }
 
     /* a planet you cannot see still has to be findable */
+    /* markers live in screen pixels, so they must not use sx/sy (those are zoomed) */
     function drawMarkers(enemies) {
       const m = 30;
+      lastMarkers = 0;
       for (const e of enemies) {
         if (!e.alive) continue;
-        const x = sx(e.x), y = sy(e.y);
-        if (x > m && x < vw - m && y > m && y < vh - m) continue;
+        const x = (e.x - cam.x) * zoom + vw / 2, y = (e.y - cam.y) * zoom + vh / 2;
+        /* a planet that is still (even partly) on screen needs no arrow */
+        const r = e.cfg.radius * zoom;
+        if (x + r > 0 && x - r < vw && y + r > 0 && y - r < vh) continue;
+        lastMarkers++;
         const dx = x - vw / 2, dy = y - vh / 2;
         const a = Math.atan2(dy, dx);
         const t = Math.min((vw / 2 - m) / Math.max(0.001, Math.abs(Math.cos(a))), (vh / 2 - m) / Math.max(0.001, Math.abs(Math.sin(a))));
@@ -1603,7 +1611,7 @@ if (typeof module !== 'undefined') module.exports = CFG;
       drawMarkers(world.enemies);
     }
 
-    return { resize, follow, snap, draw, cam, get vw() { return vw; }, get vh() { return vh; }, get zoom() { return zoom; } };
+    return { resize, follow, snap, draw, cam, get vw() { return vw; }, get vh() { return vh; }, get zoom() { return zoom; }, get markers() { return lastMarkers; } };
   }
 
   /* a small canvas with one projectile, drawn by the same code as in battle */
@@ -2193,6 +2201,7 @@ if (typeof module !== 'undefined') module.exports = CFG;
   /* tiny debug hook: lets a headless probe read state and fast-forward without a build step */
   window.PlanetWar = {
     get world() { return world; }, get sprites() { return sprites; }, get state() { return state; },
+    get renderer() { return R; },
     startLevel, show, keys, get autofire() { return autofire; },
     advance(sec, dt = 1 / 60) {
       for (let i = 0; i < Math.round(sec / dt); i++) tick(dt);

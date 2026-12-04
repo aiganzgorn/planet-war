@@ -247,7 +247,9 @@
           e.jinkSide = w.rng() < 0.5 ? 1 : -1;
         }
         /* dodge, but keep the fighting distance: too close and it backs off a little */
-        const nx = (player.x - e.x) / d, ny = (player.y - e.y) / d;
+        /* d can be 0 if the bodies ever sit exactly on top of each other: never divide by it */
+        const inv = d > 0 ? 1 / d : 0;
+        const nx = (player.x - e.x) * inv, ny = (player.y - e.y) * inv;
         const back = d < want * 0.8 ? -0.9 : 0;
         ax = Math.cos(e.jink) * e.jinkSide + nx * back;
         ay = Math.sin(e.jink) * e.jinkSide + ny * back;

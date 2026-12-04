@@ -117,6 +117,7 @@
   function createRenderer(canvas) {
     const ctx = canvas.getContext('2d');
     let vw = 0, vh = 0, dpr = 1, zoom = 1;
+    let lastMarkers = 0;          /* how many off-screen arrows the last frame drew (debug) */
     const sky = stars(7, 420, 4000, 4000);
     const cam = { x: 0, y: 0 };
 
@@ -248,12 +249,17 @@
     }
 
     /* a planet you cannot see still has to be findable */
+    /* markers live in screen pixels, so they must not use sx/sy (those are zoomed) */
     function drawMarkers(enemies) {
       const m = 30;
+      lastMarkers = 0;
       for (const e of enemies) {
         if (!e.alive) continue;
-        const x = sx(e.x), y = sy(e.y);
-        if (x > m && x < vw - m && y > m && y < vh - m) continue;
+        const x = (e.x - cam.x) * zoom + vw / 2, y = (e.y - cam.y) * zoom + vh / 2;
+        /* a planet that is still (even partly) on screen needs no arrow */
+        const r = e.cfg.radius * zoom;
+        if (x + r > 0 && x - r < vw && y + r > 0 && y - r < vh) continue;
+        lastMarkers++;
         const dx = x - vw / 2, dy = y - vh / 2;
         const a = Math.atan2(dy, dx);
         const t = Math.min((vw / 2 - m) / Math.max(0.001, Math.abs(Math.cos(a))), (vh / 2 - m) / Math.max(0.001, Math.abs(Math.sin(a))));
@@ -329,7 +335,7 @@
       drawMarkers(world.enemies);
     }
 
-    return { resize, follow, snap, draw, cam, get vw() { return vw; }, get vh() { return vh; }, get zoom() { return zoom; } };
+    return { resize, follow, snap, draw, cam, get vw() { return vw; }, get vh() { return vh; }, get zoom() { return zoom; }, get markers() { return lastMarkers; } };
   }
 
   /* a small canvas with one projectile, drawn by the same code as in battle */

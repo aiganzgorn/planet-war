@@ -568,6 +568,7 @@
   /* tiny debug hook: lets a headless probe read state and fast-forward without a build step */
   window.PlanetWar = {
     get world() { return world; }, get sprites() { return sprites; }, get state() { return state; },
+    get renderer() { return R; },
     startLevel, show, keys, get autofire() { return autofire; },
     advance(sec, dt = 1 / 60) {
       for (let i = 0; i < Math.round(sec / dt); i++) tick(dt);
